@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Temp disk guard",
+    "description": "Points DSH temporary writes at a supervised RAM disk, reaps what still lands in the system temp directory, and keeps JSON reports. At the water line it can optionally hand the RAM disk inventory to a model for cleanup (off by default; threshold, model and notification are configurable); while AI cleanup stays off it spills the volume to disk instead. A manual button hands the folders already spilled to disk to the same model for cleanup."
+  }
+}

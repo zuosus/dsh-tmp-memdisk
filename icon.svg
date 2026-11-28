@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Temp disk guard — memory module">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2fb6a8"/>
+      <stop offset="1" stop-color="#17786f"/>
+    </linearGradient>
+    <linearGradient id="pcb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14554e"/>
+      <stop offset="1" stop-color="#0a3630"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd97a"/>
+      <stop offset="1" stop-color="#e0a033"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+
+  <!-- DIMM board -->
+  <rect x="6" y="17" width="52" height="28" rx="3" fill="url(#pcb)"
+        stroke="#8fe6db" stroke-width="1" stroke-opacity="0.55"/>
+
+  <!-- memory chips -->
+  <g fill="#c9f7ef">
+    <rect x="10" y="21" width="9" height="9" rx="1.2"/>
+    <rect x="21" y="21" width="9" height="9" rx="1.2"/>
+    <rect x="32" y="21" width="9" height="9" rx="1.2"/>
+    <rect x="43" y="21" width="9" height="9" rx="1.2"/>
+  </g>
+  <g fill="#17786f" opacity="0.5">
+    <rect x="12" y="23.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="12" y="26.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="23" y="23.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="23" y="26.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="34" y="23.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="34" y="26.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="45" y="23.5" width="5" height="1.2" rx="0.6"/>
+    <rect x="45" y="26.5" width="5" height="1.2" rx="0.6"/>
+  </g>
+
+  <!-- contact fingers with the DIMM notch gap -->
+  <g fill="url(#gold)">
+    <rect x="9" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="12.4" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="15.8" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="19.2" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="22.6" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="26" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="35.6" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="39" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="42.4" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="45.8" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="49.2" y="35" width="2.4" height="7" rx="0.5"/>
+    <rect x="52.6" y="35" width="2.4" height="7" rx="0.5"/>
+  </g>
+
+  <!-- notch between contacts -->
+  <rect x="29.5" y="34" width="5" height="9" rx="1" fill="#0a3630"/>
+
+  <!-- guard check -->
+  <circle cx="50" cy="48" r="7" fill="#2fb6a8" stroke="#eafffb" stroke-width="1.5"/>
+  <path d="M46.8 48.2l2.2 2.2 4-4" fill="none" stroke="#eafffb"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
