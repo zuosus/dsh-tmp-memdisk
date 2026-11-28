@@ -87,7 +87,7 @@ function stateHandler(buildState, logger) {
       if (typeof buildState !== 'function') throw new TypeError('buildState 未注入')
       sendJson(response, 200, await buildState())
     } catch (error) {
-      warn(logger, `tmpguard: 状态接口失败: ${errorText(error)}`)
+      warn(logger, `dsh-tmp-memdisk: 状态接口失败: ${errorText(error)}`)
       sendJson(response, 500, { error: errorText(error) })
     }
   }
@@ -115,7 +115,7 @@ function postHandler(produce, logger, label) {
       if (typeof produce !== 'function') throw new TypeError(`${label} 处理器未注入`)
       sendJson(response, 200, await produce())
     } catch (error) {
-      warn(logger, `tmpguard: ${label} 失败: ${errorText(error)}`)
+      warn(logger, `dsh-tmp-memdisk: ${label} 失败: ${errorText(error)}`)
       sendJson(response, 500, { error: errorText(error) })
     }
   }
@@ -155,7 +155,7 @@ function jsonPostHandler(produce, logger, label) {
       if (typeof produce !== 'function') throw new TypeError(`${label} 处理器未注入`)
       sendJson(response, 200, await produce(body))
     } catch (error) {
-      warn(logger, `tmpguard: ${label} 失败: ${errorText(error)}`)
+      warn(logger, `dsh-tmp-memdisk: ${label} 失败: ${errorText(error)}`)
       sendJson(response, 500, { error: errorText(error) })
     }
   }
@@ -207,7 +207,7 @@ export function registerRoutes({
 } = {}) {
   const server = resolveServer(ctx)
   if (!server) {
-    warn(logger, 'tmpguard: 没有 webServer 服务，跳过 /dsh-tmpguard/* 路由注册')
+    warn(logger, 'dsh-tmp-memdisk: 没有 webServer 服务，跳过 /dsh-tmp-memdisk/* 路由注册')
     return () => {}
   }
 
@@ -217,7 +217,7 @@ export function registerRoutes({
       const disposer = server.register({ kind: 'exact', path, auth: 'required', handler })
       if (typeof disposer === 'function') disposers.push(disposer)
     } catch (error) {
-      warn(logger, `tmpguard: 注册路由 ${path} 失败: ${errorText(error)}`)
+      warn(logger, `dsh-tmp-memdisk: 注册路由 ${path} 失败: ${errorText(error)}`)
     }
   }
 
@@ -235,7 +235,7 @@ export function registerRoutes({
       try {
         dispose()
       } catch (error) {
-        warn(logger, `tmpguard: 注销路由失败: ${errorText(error)}`)
+        warn(logger, `dsh-tmp-memdisk: 注销路由失败: ${errorText(error)}`)
       }
     }
   }

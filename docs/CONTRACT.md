@@ -90,7 +90,7 @@ export function normalizeSizeMb(raw, limits) / pickVolumeName(base, takenNames) 
 
 `src/host/plist.js` 持有最小 XML plist 解析器（零依赖），`memdisk.js` 重导出 `parsePlist`。
 
-注册表 `$DSH_HOME/plugins/dsh-tempguard-plugin/memdisks.json`：`{ version: 1, disks: [{ device, mount, sizeMb, createdAt }] }`，封顶 32 条。所有对外 IO 走注入的 `exec`，测试用假 exec，不建真卷。
+注册表 `$DSH_HOME/plugins/dsh-tmp-memdisk/memdisks.json`：`{ version: 1, disks: [{ device, mount, sizeMb, createdAt }] }`，封顶 32 条。所有对外 IO 走注入的 `exec`，测试用假 exec，不建真卷。
 
 ### `src/host/guard-conf.js` — 守护 conf 同步
 
@@ -182,11 +182,11 @@ export function registerRoutes({ ctx, buildState, runOnce, clearSpill, cleanSpil
 片段之间共享同一作用域，不用 import；`React` / `h` 由 `main.js` 的工厂在激活时填入。
 不 import 任何 Harness 包，只用 `require('react')`。注册：
 
-- `plugins.row.config`，key `@local/dsh-tmpguard#dsh-tmpguard`
-- `plugins.bundle.config`，key `@local/dsh-tmpguard`
+- `plugins.row.config`，key `dsh-tmp-memdisk#dsh-tmp-memdisk`
+- `plugins.bundle.config`，key `dsh-tmp-memdisk`
 
-数据来源：`ctx.configForms.get('dsh-tmpguard')` 读写 volatile 字段；
-`fetch('/dsh-tmpguard/state')` 读状态（同源，带 cookie 即可）。
+数据来源：`ctx.configForms.get('dsh-tmp-memdisk')` 读写 volatile 字段；
+`fetch('/dsh-tmp-memdisk/state')` 读状态（同源，带 cookie 即可）。
 
 ## 测试
 

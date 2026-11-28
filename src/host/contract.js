@@ -7,28 +7,28 @@
  */
 
 /** 插件在 profile patch 里的行 id；configForms 用它定位这一行的 Config 文档。 */
-export const PLUGIN_ID = 'dsh-tmpguard'
+export const PLUGIN_ID = 'dsh-tmp-memdisk'
 
 /** 包名；`plugins.bundle.config` 与插件行配置页的键都基于它。 */
-export const PACKAGE_NAME = '@local/dsh-tmpguard'
+export const PACKAGE_NAME = 'dsh-tmp-memdisk'
 
 /** 插件自有数据目录名（位于 $DSH_HOME/plugins/ 之下）。 */
-export const DATA_DIR_NAME = 'dsh-tempguard-plugin'
+export const DATA_DIR_NAME = 'dsh-tmp-memdisk'
 
 /** 只读状态快照。 */
-export const ROUTE_STATE = '/dsh-tmpguard/state'
+export const ROUTE_STATE = '/dsh-tmp-memdisk/state'
 
 /** 立即跑一轮评估（AI 或落盘），返回本轮结果。 */
-export const ROUTE_RUN = '/dsh-tmpguard/run'
+export const ROUTE_RUN = '/dsh-tmp-memdisk/run'
 
 /** 清空磁盘溢出目录。 */
-export const ROUTE_CLEAR_SPILL = '/dsh-tmpguard/spill/clear'
+export const ROUTE_CLEAR_SPILL = '/dsh-tmp-memdisk/spill/clear'
 
 /** 手动把磁盘溢出目录里已落盘的临时条目交给模型调查并清理。 */
-export const ROUTE_CLEAN_SPILL_AI = '/dsh-tmpguard/spill/ai-clean'
+export const ROUTE_CLEAN_SPILL_AI = '/dsh-tmp-memdisk/spill/ai-clean'
 
 /** 按用户指定的容量创建一块本插件管理的 memdisk。 */
-export const ROUTE_MEMDISK_CREATE = '/dsh-tmpguard/memdisk/create'
+export const ROUTE_MEMDISK_CREATE = '/dsh-tmp-memdisk/memdisk/create'
 
 /** 一次水位评估可能采取的清理方式。 */
 export const ACTION = {
@@ -131,7 +131,7 @@ export function isProtectedEntry(name) {
  */
 
 /**
- * GET /dsh-tmpguard/state 的响应体。客户端只依赖这些字段。
+ * GET /dsh-tmp-memdisk/state 的响应体。客户端只依赖这些字段。
  * @typedef {object} StateSnapshot
  * @property {string} at ISO 时间戳
  * @property {VolumeUsage} usage
@@ -151,7 +151,7 @@ export function isProtectedEntry(name) {
  */
 
 /**
- * POST /dsh-tmpguard/run 的响应体。
+ * POST /dsh-tmp-memdisk/run 的响应体。
  * @typedef {object} RunResult
  * @property {string} at
  * @property {'ai'|'spill'|'none'} action
@@ -163,7 +163,7 @@ export function isProtectedEntry(name) {
  */
 
 /**
- * POST /dsh-tmpguard/spill/ai-clean 的响应体（手动清理已落盘文件）。
+ * POST /dsh-tmp-memdisk/spill/ai-clean 的响应体（手动清理已落盘文件）。
  * @typedef {object} SpillAiResult
  * @property {string} at
  * @property {'spill-ai'} action

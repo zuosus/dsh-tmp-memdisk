@@ -60,7 +60,7 @@
 ## 手动清理已落盘文件
 
 自动清理只管内存盘；已经溢写到磁盘的临时文件仍然占着磁盘。运行状态区因此提供
-「用模型清理已落盘文件」按钮（`POST /dsh-tmpguard/spill/ai-clean`）：
+「用模型清理已落盘文件」按钮（`POST /dsh-tmp-memdisk/spill/ai-clean`）：
 
 1. 枚举 `spillRoot/<时间戳>-<原因>/<条目>`，按修改时间从旧到新取前 40 个；
 2. 把「桶/条目」相对名、体积与年龄交给 `aiCleanupModel`（留空跟随当前选择）；
@@ -106,9 +106,9 @@ Cordis 插件也改不了 syscall。所以策略是：**能导流的导流，导
 | `reapAgeMinutes` | `10` | 否 | 残留目录超过多少分钟算超龄 |
 | `intervalSeconds` | `60` | 否 | 水位检查周期（秒） |
 | `reapPrefix` | `dsh-` | 否 | 原临时目录里要收割的目录名前缀 |
-| `guardScript` | `$DSH_HOME/plugins/dsh-tempguard-plugin/daemon/tmpguard.sh` | 否 | 守护脚本路径 |
-| `spillRoot` | `$DSH_HOME/plugins/dsh-tempguard-plugin/spill` | 否 | 溢写落盘位置 |
-| `reportDir` | `$DSH_HOME/plugins/dsh-tempguard-plugin/logs` | 否 | 报告位置 |
+| `guardScript` | `$DSH_HOME/plugins/dsh-tmp-memdisk/daemon/tmpguard.sh` | 否 | 守护脚本路径 |
+| `spillRoot` | `$DSH_HOME/plugins/dsh-tmp-memdisk/spill` | 否 | 溢写落盘位置 |
+| `reportDir` | `$DSH_HOME/plugins/dsh-tmp-memdisk/logs` | 否 | 报告位置 |
 | `aiCleanup` | `false` | **是** | 越线时是否交给 AI 清理；关闭则整盘落盘 |
 | `aiCleanupThresholdPct` | `90` | **是** | 内存盘已用百分比达到多少时触发清理（50–99） |
 | `aiCleanupModel` | `''` | **是** | `provider/model`；留空 = 跟随用户当前选择的模型 |
@@ -118,9 +118,9 @@ Cordis 插件也改不了 syscall。所以策略是：**能导流的导流，导
 用新值，不重载插件、不打断正在跑的构建。其余字段参与重定向与定时器的构造，改完要
 重载插件才彻底生效。
 
-配置页读 `GET /dsh-tmpguard/state` 拿当前状态，`POST /dsh-tmpguard/run` 可以立即
-跑一轮评估，`POST /dsh-tmpguard/spill/clear` 清空磁盘溢出目录，
-`POST /dsh-tmpguard/spill/ai-clean` 手动用模型清理已落盘文件。
+配置页读 `GET /dsh-tmp-memdisk/state` 拿当前状态，`POST /dsh-tmp-memdisk/run` 可以立即
+跑一轮评估，`POST /dsh-tmp-memdisk/spill/clear` 清空磁盘溢出目录，
+`POST /dsh-tmp-memdisk/spill/ai-clean` 手动用模型清理已落盘文件。
 
 ## 内存盘清点与管理
 
@@ -130,7 +130,7 @@ Cordis 插件也改不了 syscall。所以策略是：**能导流的导流，导
 
 - 挂载点等于配置的 `mount`（默认 `/Volumes/DSHTmp`）——守护脚本建的卷也算；
 - 卷名等于配置挂载点的 basename，或守护 `tmpguard.conf` 里的 `VOL_NAME`；
-- 设备在插件注册表 `$DSH_HOME/plugins/dsh-tempguard-plugin/memdisks.json` 里——
+- 设备在插件注册表 `$DSH_HOME/plugins/dsh-tmp-memdisk/memdisks.json` 里——
   插件通过配置页亲手 attach 过的卷。
 
 不属于本插件的 RAM disk 只在列表下方报一个数量，不展示细节也不操作它们。每一块
@@ -177,13 +177,13 @@ Cordis 插件也改不了 syscall。所以策略是：**能导流的导流，导
 两步：`hdiutil attach -nomount ram://<sectors>`，然后
 `diskutil eraseDisk APFS <卷名> <设备>`；成功后把设备记进注册表，下次清点就能认出
 它是插件建的。任一步失败都会 detach 刚建出来的空卷，不留占内存的孤儿。创建口是
-`POST /dsh-tmpguard/memdisk/create`，请求体 `{"sizeMb": 1024}`，可选 `name`。
+`POST /dsh-tmp-memdisk/memdisk/create`，请求体 `{"sizeMb": 1024}`，可选 `name`。
 
 非 macOS 或 `hdiutil` 不可用时，这一段安静降级成一行说明，不报错也不阻塞其余配置。
 
 ## 报告
 
-`$DSH_HOME/plugins/dsh-tempguard-plugin/logs/plugin-<时间>-<事件>.json`，事件包括
+`$DSH_HOME/plugins/dsh-tmp-memdisk/logs/plugin-<时间>-<事件>.json`，事件包括
 `redirect-applied`、`reaped`、`mount-missing`、`plugin-unloaded`。
 
 水位监管与 AI 清理另记一份报告，事件名以 `cleanup-` 开头，与上面这几个迁移事件

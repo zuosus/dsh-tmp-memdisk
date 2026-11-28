@@ -23,7 +23,7 @@ test('模块形态：__ModuleLoader__ 的 lazy-CJS 工厂，id 等于包名', ()
   assert.match(source, /window\.__ModuleLoader__\.load\(\{/)
   // id 引用常量，常量本身必须是包名——两边都断言，别只认字面量或只认常量。
   assert.match(source, /id:\s*PACKAGE_NAME/)
-  assert.match(source, /const PACKAGE_NAME = '@local\/dsh-tmpguard'/)
+  assert.match(source, /const PACKAGE_NAME = 'dsh-tmp-memdisk'/)
   assert.match(source, /factory\(require\)\s*\{/)
   assert.match(source, /return \{\s*inject:/)
 })
@@ -43,7 +43,7 @@ test('inject 声明 slots / locale / configForms', () => {
 test('两个 slot 都注册：行配置页与插件包配置页', () => {
   assert.ok(source.includes("'plugins.row.config'"))
   assert.ok(source.includes("'plugins.bundle.config'"))
-  assert.ok(source.includes("'@local/dsh-tmpguard#dsh-tmpguard'"))
+  assert.ok(source.includes("'dsh-tmp-memdisk#dsh-tmp-memdisk'"))
   assert.match(source, /register\(ROW_SLOT,\s*ROW_KEY/)
   assert.match(source, /register\(BUNDLE_SLOT,\s*PACKAGE_NAME/)
   assert.match(source, /ctx\.slots\.inject\(slot/)
@@ -57,19 +57,25 @@ test('四个 volatile 字段都出现在写入路径里', () => {
 })
 
 test('状态与手动检查走两条既有路由', () => {
-  assert.ok(source.includes("'/dsh-tmpguard/state'"))
-  assert.ok(source.includes("'/dsh-tmpguard/run'"))
+  assert.ok(source.includes("'/dsh-tmp-memdisk/state'"))
+  assert.ok(source.includes("'/dsh-tmp-memdisk/run'"))
   assert.match(source, /ROUTE_RUN,\s*\{ method: 'POST' \}/)
 })
 
 test('手动 AI 清理落盘文件：新路由、方法与按钮文案', () => {
-  assert.ok(source.includes("'/dsh-tmpguard/spill/ai-clean'"), '缺清理落盘文件的路由')
+  assert.ok(source.includes("'/dsh-tmp-memdisk/spill/ai-clean'"), '缺清理落盘文件的路由')
   assert.ok(source.includes('ROUTE_CLEAN_SPILL_AI'), '缺路由常量')
   assert.ok(source.includes('cleanSpillNow'), '缺手动清理回调')
   for (const key of ['spillAi.label', 'spillAi.busy', 'spillAi.done', 'spillAi.error', 'spillAi.empty', 'spillAi.hint']) {
     assert.ok(source.includes(`'${key}'`), `缺文案 ${key}`)
   }
   assert.match(source, /ROUTE_CLEAN_SPILL_AI,\s*\{ method: 'POST' \}/)
+})
+
+test('配置页文案用「已保存到硬盘」，不再出现裸「已落盘」', () => {
+  assert.ok(source.includes("'spillAi.label': '用模型清理已保存到硬盘文件'"), '按钮文案应写「已保存到硬盘」')
+  assert.ok(source.includes("'spillAi.empty': '没有可清理的已保存到硬盘条目'"), '空状态文案应写「已保存到硬盘」')
+  assert.ok(!source.includes('已落盘'), '配置页不应再出现让人误解的「已落盘」')
 })
 
 test('不写浏览器持久存储', () => {

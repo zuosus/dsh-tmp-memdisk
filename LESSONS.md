@@ -33,3 +33,17 @@
   依据——它同样是全局污染源，先加载的那个赢，后加载的整份消失。另外改完
   `src/client/*` 记得跑 `npm run build`：Host 服务的是 `client.js` 产物，忘了构建时
   磁盘上的源码再新也不起作用（`npm test` 里的 `--check` 会抓住）。
+
+## 2026-11-29 · 本地 bundle 改名要连同数据目录与 launchd 一起迁
+
+- **现象**：代码里改完 `PLUGIN_ID`/`PACKAGE_NAME` 只是第一步。旧安装其实由三处独立
+  状态支撑：profile patch 里残留的行、`$DSH_HOME/plugins/<旧数据目录>/` 下的守护脚本
+  与 conf、以及 launchd plist 里指向旧数据目录的绝对路径。只改源码不迁这三处，守护
+  会继续往旧目录写日志，插件按新 `DATA_DIR_NAME` 找 `guardScript` 却找不到。
+- **做法**：先停守护（`launchctl print` 确认真的停了，`launchctl list` 可能有缓存），
+  整目录 `mv` 到新名，再改 active 脚本/conf/plist 中的硬编码路径，`bash -n` 校验后
+  `launchctl bootstrap` 重启；旧 profile 行没有 bundle 兜底时只能直接删那一段 YAML，
+  然后用 `install_bundle` 重新链接新包。
+- **教训**：本地 bundle 的可加载条件是「包名 = patch row `name` = node_modules 软链名
+  = Client 模块 id」四者相等。本仓库 `package.json` 原本已是无作用域名，而 internals
+  还是 `@local/dsh-tmpguard`，若只改一半就会导致 `could not load` 或配置页取不到行。

@@ -24,11 +24,11 @@ export const Config = z.object({
   reapPrefix: z.string().default(DEFAULTS.reapPrefix)
     .description('原临时目录里要收割的目录名前缀'),
   guardScript: z.string().default('')
-    .description('守护脚本路径；留空则用 $DSH_HOME/plugins/dsh-tempguard-plugin/daemon/tmpguard.sh'),
+    .description('守护脚本路径；留空则用 $DSH_HOME/plugins/dsh-tmp-memdisk/daemon/tmpguard.sh'),
   spillRoot: z.string().default('')
-    .description('磁盘溢出目录；留空则用 $DSH_HOME/plugins/dsh-tempguard-plugin/spill'),
+    .description('磁盘溢出目录；留空则用 $DSH_HOME/plugins/dsh-tmp-memdisk/spill'),
   reportDir: z.string().default('')
-    .description('JSON 报告目录；留空则用 $DSH_HOME/plugins/dsh-tempguard-plugin/logs'),
+    .description('JSON 报告目录；留空则用 $DSH_HOME/plugins/dsh-tmp-memdisk/logs'),
 
   // ---- 配置页上的实时开关（volatile：改完立即生效，不重启插件）----
   aiCleanup: z.boolean().default(DEFAULTS.aiCleanup).volatile()

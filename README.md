@@ -133,10 +133,10 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # auto-mounts at /Volumes/DSHTmp
 
 The plugin shells out to `tmpguard.sh` for volume creation, water-level checks
 and draining. It expects the companion directory at
-`$DSH_HOME/plugins/dsh-tempguard-plugin/daemon/`, installed as a launchd agent:
+`$DSH_HOME/plugins/dsh-tmp-memdisk/daemon/`, installed as a launchd agent:
 
 ```bash
-~/.dsh/plugins/dsh-tempguard-plugin/daemon/install-agent.sh install
+~/.dsh/plugins/dsh-tmp-memdisk/daemon/install-agent.sh install
 ```
 
 If that script is missing the plugin degrades gracefully: it skips redirection
@@ -145,7 +145,7 @@ and only reaps.
 ### Disk space for spill
 
 Draining still costs disk. Budget roughly one test run's worth of space per
-drain, and prune `~/.dsh/plugins/dsh-tempguard-plugin/spill` periodically.
+drain, and prune `~/.dsh/plugins/dsh-tmp-memdisk/spill` periodically.
 
 ---
 
@@ -161,7 +161,7 @@ drain, and prune `~/.dsh/plugins/dsh-tempguard-plugin/spill` periodically.
 Full test suite on the RAM disk: **769 tests pass in 10.95 s**, versus 14.8 s on
 the regular temp dir — about 26 % faster, because it avoids disk I/O.
 
-Reports are written to `~/.dsh/plugins/dsh-tempguard-plugin/logs/`:
+Reports are written to `~/.dsh/plugins/dsh-tmp-memdisk/logs/`:
 
 - `plugin-<time>-redirect-applied.json` — what the temp dir was, what it became
 - `plugin-<time>-reaped.json` — how many directories moved, from where to where
@@ -178,7 +178,7 @@ A reap report:
   "at": "2026-11-28T18:19:45.234Z",
   "event": "reaped",
   "from": "/var/folders/r2/tyrkg2w94y7bpc47t_m_fy380000gn/T/",
-  "to": "/Users/chi/.dsh/plugins/dsh-tempguard-plugin/spill/2026-11-28T18-19-45-129Z-plugin",
+  "to": "/Users/chi/.dsh/plugins/dsh-tmp-memdisk/spill/2026-11-28T18-19-45-129Z-plugin",
   "moved": 586,
   "candidates": 586
 }
@@ -197,9 +197,9 @@ Edit `config` on the plugin row in `cordis.patch.yml`:
 | `reapAgeMinutes` | `10` | Age before a leftover counts as stale |
 | `intervalSeconds` | `60` | Sweep interval |
 | `reapPrefix` | `dsh-` | Directory name prefix to sweep |
-| `guardScript` | `$DSH_HOME/plugins/dsh-tempguard-plugin/daemon/tmpguard.sh` | Daemon entry point |
-| `spillRoot` | `~/.dsh/plugins/dsh-tempguard-plugin/spill` | Where reaped data goes |
-| `reportDir` | `~/.dsh/plugins/dsh-tempguard-plugin/logs` | Where reports go |
+| `guardScript` | `$DSH_HOME/plugins/dsh-tmp-memdisk/daemon/tmpguard.sh` | Daemon entry point |
+| `spillRoot` | `~/.dsh/plugins/dsh-tmp-memdisk/spill` | Where reaped data goes |
+| `reportDir` | `~/.dsh/plugins/dsh-tmp-memdisk/logs` | Where reports go |
 | `aiCleanup` | `false` | Let a model decide what to delete at the water line (off = spill) |
 | `aiCleanupThresholdPct` | `90` | RAM-disk used percentage that triggers cleanup (50–99) |
 | `aiCleanupModel` | `''` | `provider/model`; empty follows the model you are using |
@@ -210,7 +210,7 @@ Edit `config` on the plugin row in `cordis.patch.yml`:
 ## AI cleanup settings
 
 The four switches at the bottom of that table are live. Change them in the app
-under **Plugins → the `dsh-tmpguard` row → Configure**; the next water-level
+under **Plugins → the `dsh-tmp-memdisk` row → Configure**; the next water-level
 check uses the new values, with no plugin reload and no interrupted build.
 
 | Setting | Default | Meaning |
@@ -261,7 +261,7 @@ the water-line policy.
 The configuration page lists every `ram://` RAM disk this plugin created or
 supervises, with its mount point, size, usage and origin. It recognises a disk by
 the configured `mount`, the daemon's `VOL_NAME`, or an entry in the plugin's own
-registry (`$DSH_HOME/plugins/dsh-tempguard-plugin/memdisks.json`), so disks this
+registry (`$DSH_HOME/plugins/dsh-tmp-memdisk/memdisks.json`), so disks this
 plugin attached are still recognised after a restart.
 
 **Every disk this plugin creates is named with the `DSHTmp` prefix** — that is the
@@ -309,14 +309,14 @@ notice.
 ## Layout
 
 ```
-~/Code/dsh-tmpguard-plugin/         this plugin (installed bundle, source)
+~/Code/dsh-tmp-memdisk-plugin/         this plugin (installed bundle, source)
   index.js                          redirect + reap
   cordis.patch.yml                  loader entry and defaults
   locale/{en,zh}.json               display metadata
   docs/DETAIL.md                    plugin detail page
   icon.svg                          memory module artwork
 
-$DSH_HOME/plugins/dsh-tempguard-plugin/   plugin-owned data, alongside other
+$DSH_HOME/plugins/dsh-tmp-memdisk/   plugin-owned data, alongside other
   daemon/                                 DSH plugins (analytics.json, config.yml…)
     tmpguard.sh                     create / check / drain / status
     tmpguard.conf                   thresholds and paths

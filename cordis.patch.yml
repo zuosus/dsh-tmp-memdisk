@@ -1,17 +1,17 @@
 - insert:
-    - id: dsh-tmpguard
-      name: '@local/dsh-tmpguard'
+    - id: dsh-tmp-memdisk
+      name: 'dsh-tmp-memdisk'
       config:
         mount: /Volumes/DSHTmp
         redirectProcessTmp: true
         reapAgeMinutes: 10
         intervalSeconds: 60
         # 以下四项在插件配置页里实时修改，改完立即生效，不需要重载插件。
-        aiCleanup: false            # 默认关闭：越线只落盘，不调模型
+        aiCleanup: true             # 沿用旧 dsh-tmpguard 的调校值：越线交给模型清理
         aiCleanupThresholdPct: 90   # 内存盘已用百分比达到多少时触发清理
-        aiCleanupModel: ''          # 空 = 跟随用户当前选择的模型；否则 provider/model
+        aiCleanupModel: tokenplus/deepseek/deepseek-v4.1-flash-1017  # 沿用旧 dsh-tmpguard 指定模型
         notifyOnCleanup: true       # 清理后发系统通知
         # 路径默认值由插件按 $DSH_HOME 解析，无需在此硬编码：
-        #   $DSH_HOME/plugins/dsh-tempguard-plugin/daemon/tmpguard.sh
-        #   $DSH_HOME/plugins/dsh-tempguard-plugin/spill
-        #   $DSH_HOME/plugins/dsh-tempguard-plugin/logs
+        #   $DSH_HOME/plugins/dsh-tmp-memdisk/daemon/tmpguard.sh
+        #   $DSH_HOME/plugins/dsh-tmp-memdisk/spill
+        #   $DSH_HOME/plugins/dsh-tmp-memdisk/logs

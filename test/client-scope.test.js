@@ -18,7 +18,7 @@ import { createContext, runInContext } from 'node:vm'
 
 const clientPath = new URL('../client.js', import.meta.url)
 const source = readFileSync(clientPath, 'utf8')
-const PACKAGE_ID = '@local/dsh-tmpguard'
+const PACKAGE_ID = 'dsh-tmp-memdisk'
 
 /** dsh-yazi 与本产物重叠的顶层名字（2026-11-29 实测撞上 PACKAGE_NAME 等 9 个）。 */
 const FOREIGN_NAMES = [

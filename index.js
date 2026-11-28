@@ -10,7 +10,7 @@ import { registerRoutes } from './src/host/routes.js'
 import { syncGuardConf } from './src/host/guard-conf.js'
 
 /**
- * dsh-tmpguard — 让 DSH 对 /private/var 的临时写入落到受监管的内存盘。
+ * dsh-tmp-memdisk — 让 DSH 对 /private/var 的临时写入落到受监管的内存盘。
  *
  * 三件事：
  *   1. 重定向：把 DSH 进程的 TMPDIR/TMP/TEMP 指到内存盘，之后 DSH 自己
@@ -31,12 +31,12 @@ export { Config }
  * 注册配置页的状态/动作接口。Cordis 对未声明 inject 的服务属性会抛
  * "cannot get property ... without inject"；routes.js 里的 try/catch 会把
  * 它吞成"没有 webServer 服务"，于是三条路由静默不注册，配置页请求
- * /dsh-tmpguard/state 就得到 404。声明后服务 ready 时 fiber 才激活 apply。
+ * /dsh-tmp-memdisk/state 就得到 404。声明后服务 ready 时 fiber 才激活 apply。
  */
 export const inject = ['webServer']
 
 /**
- * 插件自有数据目录：$DSH_HOME/plugins/dsh-tempguard-plugin/
+ * 插件自有数据目录：$DSH_HOME/plugins/dsh-tmp-memdisk/
  * 与其它 DSH 插件（analytics.json、config.yml 等）的落盘位置保持一致。
  */
 const PLUGIN_DATA = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'plugins', DATA_DIR_NAME)

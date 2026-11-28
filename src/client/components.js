@@ -262,7 +262,7 @@ function StatusSection(props) {
 }
 /**
  * 内存盘区块：列出本插件创建/管理的 ram:// 卷；没有时给一个容量输入 + 创建按钮。
- * 数据来自 /dsh-tmpguard/state 的 memdisks 字段，由 useGuardState 一起轮询。
+ * 数据来自 /dsh-tmp-memdisk/state 的 memdisks 字段，由 useGuardState 一起轮询。
  */
 function MemdiskSection(props) {
   const t = props.t

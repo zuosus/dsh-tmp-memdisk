@@ -17,20 +17,20 @@ let React = null
 let h = null
 
 /** profile patch 里的行 id；configForms 以它作为命名空间。 */
-const PLUGIN_ID = 'dsh-tmpguard'
+const PLUGIN_ID = 'dsh-tmp-memdisk'
 /** 包名；bundle 配置页的 key 与模块 id 都用它。 */
-const PACKAGE_NAME = '@local/dsh-tmpguard'
+const PACKAGE_NAME = 'dsh-tmp-memdisk'
 const ROW_SLOT = 'plugins.row.config'
 const BUNDLE_SLOT = 'plugins.bundle.config'
 /** 行配置页的 key：`<包名>#<行 id>`。 */
-const ROW_KEY = '@local/dsh-tmpguard#dsh-tmpguard'
-const ROUTE_STATE = '/dsh-tmpguard/state'
-const ROUTE_RUN = '/dsh-tmpguard/run'
-const ROUTE_MEMDISK_CREATE = '/dsh-tmpguard/memdisk/create'
-const ROUTE_CLEAN_SPILL_AI = '/dsh-tmpguard/spill/ai-clean'
+const ROW_KEY = 'dsh-tmp-memdisk#dsh-tmp-memdisk'
+const ROUTE_STATE = '/dsh-tmp-memdisk/state'
+const ROUTE_RUN = '/dsh-tmp-memdisk/run'
+const ROUTE_MEMDISK_CREATE = '/dsh-tmp-memdisk/memdisk/create'
+const ROUTE_CLEAN_SPILL_AI = '/dsh-tmp-memdisk/spill/ai-clean'
 /** 本插件拥有的 locale 命名空间。 */
 const NS = 'tmpguard'
-const STYLE_ID = 'dsh-tmpguard-styles'
+const STYLE_ID = 'dsh-tmp-memdisk-styles'
 /** 阈值可接受范围，与 src/host/config.js 的 schema 一致。 */
 const THRESHOLD_MIN = 50
 const THRESHOLD_MAX = 99
@@ -128,7 +128,7 @@ const ZH = {
   'settings.title': '临时目录守卫',
   'settings.unavailable': '此配置在当前版本不可编辑',
   'switch.aiCleanup.title': 'AI 清理',
-  'switch.aiCleanup.hint': '关闭时越过阈值就整盘落盘（数据只是搬到磁盘，不丢）；打开时越过阈值交给所选模型分析并清理。',
+  'switch.aiCleanup.hint': '关闭时越过阈值就把整盘内容保存到硬盘（数据只是搬到磁盘，不丢）；打开时越过阈值交给所选模型分析并清理。',
   'threshold.title': '触发阈值',
   'threshold.hint': '内存盘已用百分比达到该值时触发清理。仅在 AI 清理打开时可调；关闭期间保留当前值。',
   'threshold.slider': '触发阈值滑块',
@@ -139,7 +139,7 @@ const ZH = {
   'model.hintEmpty': '模型目录尚未读取到，暂时只能跟随当前选择。',
   'model.unknown': '{model}（当前配置，不在已注册列表里）',
   'switch.notify.title': '清理后通知',
-  'switch.notify.hint': '每次清理或落盘后发一条系统通知。',
+  'switch.notify.hint': '每次清理或保存到硬盘后发一条系统通知。',
   'status.title': '运行状态',
   'status.loading': '正在读取运行状态…',
   'status.stale': '状态刷新失败：{message}（显示的是上次的数据）',
@@ -161,26 +161,26 @@ const ZH = {
   'run.error': '检查失败：{message}',
   'run.pct': '水位 {pct}%',
   'run.ai': 'AI 清理删除 {count} 项，腾出 {mb}',
-  'run.spill': '整盘落盘腾出 {mb}',
+  'run.spill': '整盘保存到硬盘腾出 {mb}',
   'run.none': '未触发清理（{reason}）',
-  'spillAi.label': '用模型清理已落盘文件',
+  'spillAi.label': '用模型清理已保存到硬盘文件',
   'spillAi.busy': '正在调查…',
-  'spillAi.hint': '把已经落盘的临时文件夹清单交给清理模型调查，只删除它认为可安全删除的条目。删除不可恢复。',
+  'spillAi.hint': '把已经保存到硬盘的临时文件夹清单交给清理模型调查，只删除它认为可安全删除的条目。删除不可恢复。',
   'spillAi.model': '清理模型：{model}',
   'spillAi.noModel': '没有可用的清理模型：请在上方选择，或先在 DSH 里选一个模型。',
   'spillAi.done': 'AI 清理删除 {count} 项，腾出 {mb}',
   'spillAi.rationale': '模型理由：{text}',
-  'spillAi.empty': '没有可清理的已落盘条目',
-  'spillAi.error': '落盘清理失败：{message}',
+  'spillAi.empty': '没有可清理的已保存到硬盘条目',
+  'spillAi.error': '保存到硬盘的清理失败：{message}',
   'action.ai': 'AI 清理',
-  'action.spill': '整盘落盘',
+  'action.spill': '整盘保存到硬盘',
   'action.none': '未触发',
   'reason.belowThreshold': '未达阈值',
   'reason.thresholdAi': '达到阈值，交给 AI 清理',
-  'reason.thresholdSpill': '达到阈值，整盘落盘',
+  'reason.thresholdSpill': '达到阈值，整盘保存到硬盘',
   'reason.mountMissing': '内存盘未挂载',
-  'reason.aiNoModel': '没有可用模型，已改为落盘',
-  'reason.aiFailed': 'AI 调用失败，已改为落盘',
+  'reason.aiNoModel': '没有可用模型，已改为保存到硬盘',
+  'reason.aiFailed': 'AI 调用失败，已改为保存到硬盘',
   'reason.failed': '执行失败',
   'memdisk.title': '本插件管理的内存盘',
   'memdisk.hint': '本插件创建或监管的内存盘（hdiutil attach -nomount ram://N）。',

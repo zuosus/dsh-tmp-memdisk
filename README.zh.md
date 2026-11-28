@@ -123,10 +123,10 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # 自动挂载到 /Volumes/DSHTmp
 ### 守护脚本
 
 插件通过 `tmpguard.sh` 来建卷、查水位、排水。它假定配套目录在
-`$DSH_HOME/plugins/dsh-tempguard-plugin/daemon/`，并且已经装成 launchd 守护：
+`$DSH_HOME/plugins/dsh-tmp-memdisk/daemon/`，并且已经装成 launchd 守护：
 
 ```bash
-~/.dsh/plugins/dsh-tempguard-plugin/daemon/install-agent.sh install
+~/.dsh/plugins/dsh-tmp-memdisk/daemon/install-agent.sh install
 ```
 
 如果这个脚本不存在，插件会优雅降级：跳过导流，只做收割。
@@ -134,7 +134,7 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # 自动挂载到 /Volumes/DSHTmp
 ### 排水要占磁盘
 
 排水仍然要花磁盘。每次排水大致按「一遍测试的量」预留空间，
-并定期清理 `$DSH_HOME/plugins/dsh-tempguard-plugin/spill`。
+并定期清理 `$DSH_HOME/plugins/dsh-tmp-memdisk/spill`。
 
 ---
 
@@ -150,7 +150,7 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # 自动挂载到 /Volumes/DSHTmp
 完整测试套件在内存盘上：**769 个测试全过，10.95 秒**，
 而在普通临时目录上是 14.8 秒 —— 快了约 26 %，因为省掉了磁盘 I/O。
 
-报告写在 `$DSH_HOME/plugins/dsh-tempguard-plugin/logs/`：
+报告写在 `$DSH_HOME/plugins/dsh-tmp-memdisk/logs/`：
 
 - `plugin-<时间>-redirect-applied.json` —— 原临时目录是什么、变成了什么
 - `plugin-<时间>-reaped.json` —— 搬走了多少个目录、从哪到哪
@@ -167,7 +167,7 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # 自动挂载到 /Volumes/DSHTmp
   "at": "2026-11-28T18:19:45.234Z",
   "event": "reaped",
   "from": "/var/folders/r2/tyrkg2w94y7bpc47t_m_fy380000gn/T/",
-  "to": "/Users/chi/.dsh/plugins/dsh-tempguard-plugin/spill/2026-11-28T18-19-45-129Z-plugin",
+  "to": "/Users/chi/.dsh/plugins/dsh-tmp-memdisk/spill/2026-11-28T18-19-45-129Z-plugin",
   "moved": 586,
   "candidates": 586
 }
@@ -186,9 +186,9 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # 自动挂载到 /Volumes/DSHTmp
 | `reapAgeMinutes` | `10` | 残留目录超过多少分钟算超龄 |
 | `intervalSeconds` | `60` | 清扫周期 |
 | `reapPrefix` | `dsh-` | 要清扫的目录名前缀 |
-| `guardScript` | `$DSH_HOME/plugins/dsh-tempguard-plugin/daemon/tmpguard.sh` | 守护脚本入口 |
-| `spillRoot` | `$DSH_HOME/plugins/dsh-tempguard-plugin/spill` | 收割的数据放到哪 |
-| `reportDir` | `$DSH_HOME/plugins/dsh-tempguard-plugin/logs` | 报告放到哪 |
+| `guardScript` | `$DSH_HOME/plugins/dsh-tmp-memdisk/daemon/tmpguard.sh` | 守护脚本入口 |
+| `spillRoot` | `$DSH_HOME/plugins/dsh-tmp-memdisk/spill` | 收割的数据放到哪 |
+| `reportDir` | `$DSH_HOME/plugins/dsh-tmp-memdisk/logs` | 报告放到哪 |
 | `aiCleanup` | `false` | 越过水位线时是否让 AI 决定删什么（关闭则落盘） |
 | `aiCleanupThresholdPct` | `90` | 触发清理的内存盘已用百分比（50–99） |
 | `aiCleanupModel` | `''` | `provider/model`；留空跟随当前模型 |
@@ -199,7 +199,7 @@ diskutil eraseDisk APFS DSHTmp "$DISK_ID"   # 自动挂载到 /Volumes/DSHTmp
 ## AI 清理设置
 
 上面表里最后四个开关是实时生效的。改的位置在应用里
-**插件 → `dsh-tmpguard` 这一行 → 配置**；改完下一轮水位检查就用新值，
+**插件 → `dsh-tmp-memdisk` 这一行 → 配置**；改完下一轮水位检查就用新值，
 不重载插件，也不打断正在跑的构建。
 
 | 设置 | 默认 | 含义 |
@@ -239,7 +239,7 @@ JSON、或者点名了清单上没有的东西，这一轮就一个都不删；�
 
 配置页会列出本插件创建或监管的每一块 `ram://` 内存盘：挂载点、容量、已用百分比和来源。
 判定依据有三条：配置的 `mount`、守护脚本的 `VOL_NAME`，或插件注册表
-（`$DSH_HOME/plugins/dsh-tempguard-plugin/memdisks.json`）里的设备记录 —— 因此插件亲手
+（`$DSH_HOME/plugins/dsh-tmp-memdisk/memdisks.json`）里的设备记录 —— 因此插件亲手
 创建的卷在重启后依然能被认出来。
 
 **本插件创建的内存盘一律以 `DSHTmp` 前缀命名** —— 这是发现机制，不是命名习惯。DSH
@@ -276,14 +276,14 @@ JSON、或者点名了清单上没有的东西，这一轮就一个都不删；�
 ## 目录结构
 
 ```
-~/Code/dsh-tmpguard-plugin/        本插件（已安装的 bundle，源码）
+~/Code/dsh-tmp-memdisk-plugin/        本插件（已安装的 bundle，源码）
   index.js                         导流 + 收割
   cordis.patch.yml                 loader 入口与默认值
   locale/{en,zh}.json              显示用元数据
   docs/DETAIL.md                   插件详情页
   icon.svg                         内存条图标
 
-$DSH_HOME/plugins/dsh-tempguard-plugin/   插件自有数据，与其它 DSH 插件
+$DSH_HOME/plugins/dsh-tmp-memdisk/   插件自有数据，与其它 DSH 插件
   daemon/                                 （analytics.json、config.yml 等）同级
     tmpguard.sh                    建卷 / 查水位 / 排水 / 状态
     tmpguard.conf                  阈值与路径

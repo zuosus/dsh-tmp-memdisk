@@ -114,8 +114,8 @@ export function createEngine({ ctx, getConfig, dirs, note, ensureVolume, getMoun
     note('cleanup-spill', { ...result, moved: spilled.moved })
     if (cfg.notifyOnCleanup) {
       await notifyUser({
-        title: 'tmpguard 已落盘',
-        message: `内存盘 ${usage.pct}%：${result.freedMb}MB 已溢写到磁盘`,
+        title: '临时目录守卫：已保存到硬盘',
+        message: `内存盘已用 ${usage.pct}%：${result.freedMb}MB 已从内存盘转存到硬盘`,
       })
     }
     return result

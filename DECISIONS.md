@@ -162,3 +162,35 @@
 - **决定**：`syncGuardConf` 在同步阈值之外接管 `tmpguard.conf` 的 `VOL_NAME`：不带 `DSHTmp` 前缀就改写成 `DSHTmp`，`MNT` 为 `/Volumes/<老名>` 时一并改到 `/Volumes/DSHTmp`，自定义 `MNT` 不动。**若按老名字命名的卷仍在挂载，则本轮跳过改名**，只写 `guard-conf-warning` 报告。
 - **理由**：守护建的卷如果叫别的名字，"按名字找回"就会漏掉一类卷，用户还得靠配置与注册表兜底——而这两者恰恰是重启后最容易失效的。所以守护的卷名也必须落在同一约定下。但直接在老卷挂载期间改名是危险的：守护的 `volume_mounted` 检查的是 `MNT`，改名后它看不到老卷，会再建一块 `DSHTmp`，于是 2GB 变 4GB，而用户完全不会察觉。跳过并报告是唯一安全的时机选择。
 - **代价**：改名可能延迟到老卷卸载之后，期间 conf 仍是不合规的名字（有 warning 可查）。自定义 `MNT` 路径不在 `/Volumes` 下时不跟着改，可能出现 `VOL_NAME=DSHTmp` 与自定义 `MNT` 并存——不过那种配置下 `diskutil eraseDisk` 本来也不会挂到自定义路径，已经不是本插件能修好的问题。
+
+## 2026-11-29 · 完整重命名为 dsh-tmp-memdisk，数据目录随之迁移
+
+- **决定**：插件从 `dsh-tmpguard`（包名 `@local/dsh-tmpguard`，数据目录
+  `dsh-tempguard-plugin`）全面改名为无作用域的 `dsh-tmp-memdisk`；包名、patch row
+  id/name、`PLUGIN_ID`/`PACKAGE_NAME`、Client 模块 id、configForms 行键、HTTP 路由、
+  `DATA_DIR_NAME` 与文档全部对齐。数据目录迁到 `$DSH_HOME/plugins/dsh-tmp-memdisk/`，
+  并同步改写守护脚本、`tmpguard.conf`、launchd plist 里的硬编码路径。旧 profile 行
+  已删除，新插件经 `install_bundle` 重新链接。
+- **理由**：用户明确要求「删除以前的 dsh-tmpguard，使用这个新的名字」并选择「完整
+  重命名」；无作用域包名与本机其他本地 bundle（如 dsh-yazi）一致，能让
+  `node_modules` 软链名、patch `name` 与 Client 注册 id 三者自然相等，避免加载失败。
+- **代价**：`/Volumes/DSHTmp` 卷标、`us.zuos.tmpguard` launchd 标签及 `tmpguard.sh`
+  文件名保持不变——它们只是内部实现细节，改名需要停守护、改卷、重建注册表，收益
+  不抵风险。历史 DECISIONS/LESSONS 条目保持原样，不追溯改写旧名。
+- **配置延续**：新 patch 保留旧 profile 的调校值 `aiCleanup: true` 与
+  `aiCleanupModel: tokenplus/deepseek/deepseek-v4.1-flash-1017`，避免换名导致行为回退。
+
+## 2026-11-29 · 面向非技术用户把「落盘」改成「保存到硬盘」
+
+- **决定**：配置页/通知里的中文文案不再用术语「落盘 / 已落盘」，统一换成
+  「保存到硬盘 / 已保存到硬盘」。涉及 `src/client/copy.js` 的 ZH 字典
+  （按钮、空状态、提示、理由、通知开关）、`locale/zh.json` 的插件描述，
+  以及 `src/host/engine.js` 的系统通知标题/正文。
+- **理由**：`已落盘` 容易被不懂技术的用户误读成「存进了 memdisk」。插件本来就
+  与内存盘（memdisk）打交道，「保存到硬盘」明确说明数据被搬到磁盘，不丢，
+  消除歧义。保持英文文案（spill / spilled to disk）不变，因为它本身已明确是磁盘。
+- **代价**：`src/host/policy.js` 给清理模型的提示词仍用「已落盘」，那是模型内部
+  输入、用户看不到，且测试依赖该措辞，故不改；代码注释同理保留。
+- **验证**：先写红测 `test/client.test.js`（断言新文案且产物不含裸「已落盘」），
+  改源码后 `node scripts/build-client.mjs` 重新生成 `client.js`，`npm test`
+  216 项全绿。
