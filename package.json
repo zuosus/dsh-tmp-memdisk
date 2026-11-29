@@ -1,6 +1,6 @@
 {
   "name": "dsh-tmp-memdisk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "Supervised memdisk for DSH temp writes across macOS (hdiutil RAM disk), Linux (tmpfs) and Windows (ImDisk): redirect process temp, reap leftovers, keep JSON reports.",
   "exports": {
