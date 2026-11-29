@@ -55,6 +55,10 @@ export const DEFAULTS = {
   // 空字符串 = 跟随用户当前选择的模型。
   aiCleanupModel: '',
   notifyOnCleanup: true,
+  // 激增注入默认关闭：只在用户明确打开后，才向活跃 Agent 注入清理提示。
+  injectOnSurge: false,
+  surgeDeltaMb: 256,
+  surgeCooldownMinutes: 10,
 }
 
 /** 阈值百分比的可接受范围。 */

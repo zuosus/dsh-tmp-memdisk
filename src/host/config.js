@@ -40,6 +40,12 @@ export const Config = z.object({
     .description('执行清理的模型，写成 provider/model；留空表示跟随用户当前选择的模型'),
   notifyOnCleanup: z.boolean().default(DEFAULTS.notifyOnCleanup).volatile()
     .description('每次清理后发一条系统通知'),
+  injectOnSurge: z.boolean().default(DEFAULTS.injectOnSurge).volatile()
+    .description('内存盘用量在短时间内大增时，向活跃 Agent 注入清理提示（默认关闭）'),
+  surgeDeltaMb: z.number().step(1).min(1).max(16384).default(DEFAULTS.surgeDeltaMb).volatile()
+    .description('用量相对上次采样增加多少 MB 算一次激增'),
+  surgeCooldownMinutes: z.number().step(1).min(1).max(1440).default(DEFAULTS.surgeCooldownMinutes).volatile()
+    .description('两次激增注入之间的冷却时间（分钟）'),
 })
 
 /**
@@ -119,5 +125,8 @@ export function resolveConfig(raw = {}) {
     aiCleanupThresholdPct: clampThreshold(volatileValue(raw.aiCleanupThresholdPct, DEFAULTS.aiCleanupThresholdPct)),
     aiCleanupModel: str(volatileValue(raw.aiCleanupModel, DEFAULTS.aiCleanupModel), ''),
     notifyOnCleanup: volatileValue(raw.notifyOnCleanup, DEFAULTS.notifyOnCleanup) !== false,
+    injectOnSurge: volatileValue(raw.injectOnSurge, DEFAULTS.injectOnSurge) === true,
+    surgeDeltaMb: positive(volatileValue(raw.surgeDeltaMb, DEFAULTS.surgeDeltaMb), DEFAULTS.surgeDeltaMb, 1),
+    surgeCooldownMinutes: positive(volatileValue(raw.surgeCooldownMinutes, DEFAULTS.surgeCooldownMinutes), DEFAULTS.surgeCooldownMinutes, 1),
   }
 }

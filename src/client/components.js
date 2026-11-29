@@ -439,6 +439,16 @@ function ConfigCard(props) {
       disabled: !editable,
       onChange: (next) => write('notifyOnCleanup', next),
     }),
+    h(SwitchRow, {
+      key: 'surge',
+      t,
+      field: 'injectOnSurge',
+      titleKey: 'switch.surge.title',
+      hintKey: 'switch.surge.hint',
+      checked: config.injectOnSurge,
+      disabled: !editable,
+      onChange: (next) => write('injectOnSurge', next),
+    }),
     h(MemdiskSection, {
       key: 'memdisk',
       t,

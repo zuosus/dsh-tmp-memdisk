@@ -47,3 +47,13 @@
 - **教训**：本地 bundle 的可加载条件是「包名 = patch row `name` = node_modules 软链名
   = Client 模块 id」四者相等。本仓库 `package.json` 原本已是无作用域名，而 internals
   还是 `@local/dsh-tmpguard`，若只改一半就会导致 `could not load` 或配置页取不到行。
+
+## 2026-11-29 · volatile 配置每轮变化时要重整检测器，别重建它
+
+- **现象**：激增检测器的 `deltaMb` / `cooldown` / `enabled` 都是 volatile 字段，
+  用户在配置页改值后要立即生效；但若每轮 `new createSurgeDetector(...)`，上一次
+  的内存盘基线与冷却时间戳会一起丢失，导致「永远处于首次采样」或「冷却失效」。
+- **做法**：给检测器加 `configure()`，只更新三个配置值，保留 `baseline` 与
+  `lastFiredAt`；tick 里每轮现读 volatile 后调 `configure()`。
+- **教训**：凡是「带内部状态的组件 + volatile 配置」，要区分「配置变更」与
+  「状态重置」——重建实例是最省事但也最容易抹掉历史的做法。

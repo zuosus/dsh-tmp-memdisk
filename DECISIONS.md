@@ -212,3 +212,23 @@
 - **验证**：先写红测 `test/client.test.js`（断言新文案且产物不含裸「已落盘」），
   改源码后 `node scripts/build-client.mjs` 重新生成 `client.js`，`npm test`
   216 项全绿。
+
+## 2026-11-29 · 容量激增时向活跃 Agent 注入清理提示，默认关闭
+
+- **决定**：新增 `injectOnSurge`（默认 `false`）、`surgeDeltaMb`（默认 256）、
+  `surgeCooldownMinutes`（默认 10）三个 volatile 字段。每个 tick 读一次内存盘用量，
+  相对上次采样的增量达到阈值且不在冷却期时，向所有活跃 Agent 用 `agent.inject()`
+  注入一条 identified user message，提醒完成任务后清理测试/构建产物。注入不唤醒
+  driver，不打断当前工作。
+- **理由**：用户遇到「测试后留下一大堆文件」的问题，现有 AI 清理只看**绝对水位**
+  （默认 90%），从 20% 冲到 60% 这种激增不会被捕获，而那正是测试刚产生大量文件的
+  时刻。AGENTS.md 的常驻提示只在会话读到它时生效，且无法对应「这一次激增」。
+  `agent.inject()` 走已有的 `agent/inbox/spliced` 日志通道，事件可重放、不污染
+  system prompt、也不自造新事件类型。
+- **代价**：DSH 的 initiator scope 是 process-local 的，定时器无法知道「造成写入的
+  那个 Agent」，第一版只能注入给所有活跃会话，可能提醒到无关的会话。冷却期与增量
+  阈值都是估计默认值，太敏感会刷屏、太迟钝会漏报；因此默认关闭，由用户按机器情况
+  调。重启后第一次采样没有基线，不会误报。
+- **验证**：先写红测 `test/surge.test.js`、`test/agent-inject.test.js` 与 config/apply
+  断言，确认 5 项失败（模块与字段不存在）；实现后 242 项全绿，`client.js` 重建且
+  `--check` 通过。

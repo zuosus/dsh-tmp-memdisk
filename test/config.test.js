@@ -19,6 +19,31 @@ test('resolveConfig：空配置给的是"默认落盘 + 通知打开 + 阈值 90
   assert.equal(cfg.notifyOnCleanup, true, '默认推送通知')
   assert.equal(cfg.mount, '/Volumes/DSHTmp')
   assert.equal(cfg.intervalSeconds, 60)
+  assert.equal(cfg.injectOnSurge, false, '激增注入默认关闭')
+  assert.equal(cfg.surgeDeltaMb, 256)
+  assert.equal(cfg.surgeCooldownMinutes, 10)
+})
+
+test('resolveConfig：激增注入的三个字段是 volatile，可现读', () => {
+  let enabled = false
+  const raw = {
+    injectOnSurge: { get: () => enabled },
+    surgeDeltaMb: { get: () => 512 },
+    surgeCooldownMinutes: { get: () => 30 },
+  }
+  assert.equal(resolveConfig(raw).injectOnSurge, false)
+  enabled = true
+  const cfg = resolveConfig(raw)
+  assert.equal(cfg.injectOnSurge, true)
+  assert.equal(cfg.surgeDeltaMb, 512)
+  assert.equal(cfg.surgeCooldownMinutes, 30)
+})
+
+test('resolveConfig：激增阈值与冷却有下限，非数字退回默认', () => {
+  assert.equal(resolveConfig({ surgeDeltaMb: 1 }).surgeDeltaMb, 1, '阈值下限为 1')
+  assert.equal(resolveConfig({ surgeCooldownMinutes: 0 }).surgeCooldownMinutes, 1)
+  assert.equal(resolveConfig({ surgeDeltaMb: 'abc' }).surgeDeltaMb, 256)
+  assert.equal(resolveConfig({ surgeCooldownMinutes: 'abc' }).surgeCooldownMinutes, 10)
 })
 
 test('resolveConfig：volatile 包装每轮现读，改值立即反映', () => {

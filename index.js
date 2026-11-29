@@ -8,6 +8,9 @@ import { createEngine } from './src/host/engine.js'
 import { resolveStartupMount } from './src/host/memdisk.js'
 import { registerRoutes } from './src/host/routes.js'
 import { syncGuardConf } from './src/host/guard-conf.js'
+import { createSurgeDetector } from './src/host/surge.js'
+import { createAgentNotifier } from './src/host/agent-inject.js'
+import { readVolumeUsage } from './src/host/usage.js'
 
 /**
  * dsh-tmp-memdisk — 让 DSH 对 /private/var 的临时写入落到受监管的内存盘。
@@ -208,6 +211,24 @@ export function apply(ctx, config = {}, deps = {}) {
     getMounts: () => ({ configured: configuredMount, active: activeMount }),
   })
 
+  /**
+   * 容量激增提示：定时器里拿不到「造成写入的 Agent」（initiator scope 是
+   * process-local 的），所以登记所有活跃 Agent，激增时统一注入。
+   * 用 agent/created / agent/disposed 维护名单，插件卸载时全部解绑。
+   */
+  const notifier = createAgentNotifier({ ctx })
+  const detachLifecycle = notifier.attachLifecycle()
+  const surge = createSurgeDetector({
+    deltaMb: initial.surgeDeltaMb,
+    cooldownMinutes: initial.surgeCooldownMinutes,
+    enabled: initial.injectOnSurge,
+  })
+
+  /** 把激增结果转换成给模型的提醒文本；不要求模型立刻停下手里的工作。 */
+  const surgeText = (result) =>
+    `刚才内存盘用量在短时间内增加了 ${result.deltaMb}MB（当前已用 ${result.usedMb}MB）。` +
+    '如果这是测试或构建产生的临时文件，请在完成当前任务后清理它们，不要把测试产物留在工作区或临时目录里。'
+
   /** 一轮：同步守护阈值 → 水位决策（AI 或落盘）→ 收割原临时目录。 */
   const tick = async () => {
     const cfg = getConfig()
@@ -221,6 +242,26 @@ export function apply(ctx, config = {}, deps = {}) {
       }
       await engine.evaluate()
       reap(cfg, dirs.reportDir, originalTmp)
+
+      // 激增检测独立于清理阈值：还没到 90% 也可能是一次大写入。
+      // 三个开关都是 volatile，每轮现读后重整检测器。
+      surge.configure({
+        deltaMb: cfg.surgeDeltaMb,
+        cooldownMinutes: cfg.surgeCooldownMinutes,
+        enabled: cfg.injectOnSurge,
+      })
+      const usage = await readVolumeUsage(cfg.mount)
+      if (usage.mounted) {
+        const result = surge.observe({ usedMb: usage.usedMb })
+        if (result.surge) {
+          const injected = notifier.injectAll({ text: surgeText(result) })
+          note(dirs.reportDir, 'surge-injected', {
+            deltaMb: result.deltaMb,
+            usedMb: result.usedMb,
+            agents: injected,
+          })
+        }
+      }
     } catch (err) {
       note(dirs.reportDir, 'tick-failed', { error: String(err && err.message ? err.message : err) })
     }
@@ -267,6 +308,8 @@ export function apply(ctx, config = {}, deps = {}) {
       clearInterval(timer)
       clearTimeout(kickoff)
       if (typeof unregister === 'function') unregister()
+      detachLifecycle()
+      notifier.dispose()
       redirect.restore()
       note(dirs.reportDir, 'plugin-unloaded', { restored: redirect.applied })
     }

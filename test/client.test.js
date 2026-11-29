@@ -151,3 +151,10 @@ test('node --check 语法检查通过', () => {
   const result = spawnSync(process.execPath, ['--check', clientPath], { encoding: 'utf8' })
   assert.equal(result.status, 0, String(result.stderr))
 })
+
+test('client.js 含容量突增提醒开关，且中英文案齐备', () => {
+  assert.match(source, /field: 'injectOnSurge'/, '配置页应渲染激增注入开关')
+  assert.match(source, /switch\.surge\.title/, '开关需要标题文案 key')
+  assert.match(source, /容量突增提醒/, '中文案缺失')
+  assert.match(source, /Warn about sudden growth/, '英文案缺失')
+})
