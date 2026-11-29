@@ -2,7 +2,7 @@
   "name": "dsh-tmp-memdisk",
   "version": "1.1.0",
   "type": "module",
-  "description": "Supervised memdisk for DSH temp writes: redirect process temp to a RAM disk, reap what still lands in /private/var, keep JSON reports.",
+  "description": "Supervised memdisk for DSH temp writes across macOS (hdiutil RAM disk), Linux (tmpfs) and Windows (ImDisk): redirect process temp, reap leftovers, keep JSON reports.",
   "exports": {
     ".": "./index.js",
     "./locale/*.json": "./locale/*.json",

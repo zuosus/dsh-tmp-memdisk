@@ -57,3 +57,22 @@
   `lastFiredAt`；tick 里每轮现读 volatile 后调 `configure()`。
 - **教训**：凡是「带内部状态的组件 + volatile 配置」，要区分「配置变更」与
   「状态重置」——重建实例是最省事但也最容易抹掉历史的做法。
+## 2026-11-29 · 跨平台探测要分开"平台对"和"工具在"
+
+把 `process.platform === 'linux'` 当成"可用"会在没装 mount/umount 的环境里崩；把
+"有 findmnt"当成清点前提是错的——Linux 内核在 `/proc/mounts` 的选项里就写了
+`size=<n>k`，findmnt 只是增强。探测函数只检查必需命令（mount/umount），缺失时给
+`supported=false` + 人话原因，不抛；可选命令缺失只记提示。
+
+## 2026-11-29 · Windows 的 imdisk -l 退出码会骗人
+
+驱动没加载时 `imdisk -l` 把 "driver is not loaded" 写 stderr 却仍返回 0；只看退出码
+会误判成"有盘"。同样，`imdisk -l` 不输出卷标，必须再查 `Get-Volume` 的
+FileSystemLabel 才能认出格式化时打了 `DSHTmp` 卷标的盘。探测同时读 stderr，清点
+同时查卷标，两者都不能只靠一个来源。
+
+## 2026-11-29 · 测试里先分清"工具输出字段"和"驱动映射字段"
+
+写 Linux 解析测试时把 `mountPoint` 写成了 `mount`，红测失败不是实现错而是测试字段名
+写错。跨平台对接时先用真实输出跑一遍解析，再断言字段，避免把测试自身的 bug 当成
+实现问题去改正确代码。

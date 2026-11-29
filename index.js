@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { DATA_DIR_NAME } from './src/host/contract.js'
 import { Config, resolveConfig } from './src/host/config.js'
 import { createEngine } from './src/host/engine.js'
-import { resolveStartupMount } from './src/host/memdisk.js'
+import { resolveStartupMount, collectMemdisks, createMemdisk, memdiskLimits } from './src/host/memdisk.js'
+import { createDispatcher } from './src/host/dispatcher.js'
 import { registerRoutes } from './src/host/routes.js'
 import { syncGuardConf } from './src/host/guard-conf.js'
 import { createSurgeDetector } from './src/host/surge.js'
@@ -181,12 +182,23 @@ export function apply(ctx, config = {}, deps = {}) {
    * 以 `mount` 为准，一旦 `TMPDIR` 指过去而 cfg.mount 还指着别处，监管就会盯错卷。
    * 所以这里先把挂载点定下来，`getConfig()` 之后一律返回实际在用的那个。
    */
-  const adoption = resolveStartupMount({
-    mount: configuredMount,
-    execFileSync: deps.execFileSync,
-    existsSync: deps.existsSync,
-    statSync: deps.statSync,
+  /**
+   * 平台探测 + 驱动选择：一次算好，后面状态接口与创建都走同一个 dispatcher。
+   * 注入 darwin 的现成实现，保证 macOS 行为与以前逐字一致；Linux/Windows 走各自驱动。
+   */
+  const dispatcher = createDispatcher({
+    darwinCollect: collectMemdisks,
+    darwinCreate: createMemdisk,
+    darwinLimits: memdiskLimits,
   })
+  const adoption = dispatcher.platform === 'darwin'
+    ? resolveStartupMount({
+      mount: configuredMount,
+      execFileSync: deps.execFileSync,
+      existsSync: deps.existsSync,
+      statSync: deps.statSync,
+    })
+    : dispatcher.resolveStartupMount({ mount: configuredMount })
   const activeMount = adoption.mount
   const getConfig = () => ({ ...resolveConfig(raw), mount: activeMount })
   const initial = getConfig()
@@ -209,6 +221,11 @@ export function apply(ctx, config = {}, deps = {}) {
     note: (event, extra) => note(dirs.reportDir, event, extra),
     ensureVolume,
     getMounts: () => ({ configured: configuredMount, active: activeMount }),
+    // 让引擎按运行环境自动选 memdisk 工具：macOS=hdiutil，Linux=tmpfs，Windows=ImDisk。
+    probe: {
+      collectMemdisks: (opts) => dispatcher.collect(opts),
+      createMemdisk: (opts) => dispatcher.create(opts),
+    },
   })
 
   /**

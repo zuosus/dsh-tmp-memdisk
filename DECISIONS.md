@@ -232,3 +232,18 @@
 - **验证**：先写红测 `test/surge.test.js`、`test/agent-inject.test.js` 与 config/apply
   断言，确认 5 项失败（模块与字段不存在）；实现后 242 项全绿，`client.js` 重建且
   `--check` 通过。
+## 2026-11-29 · 按运行环境自动选择内存盘驱动，新增 Linux/Windows 支持
+
+- **决定**：引入 `src/host/platform.js`（纯函数探测）+ `src/host/dispatcher.js`（统一
+  入口）+ `src/host/drivers/{darwin,linux,win32}.js`（三套驱动）。`index.js` 在 apply
+  时探测一次，把 dispatcher 作为 probe 注入 engine；状态接口与创建口都走它。
+  macOS 仍直接复用 memdisk.js 的 hdiutil/diskutil 实现（注入 darwinCollect/darwinCreate），
+  行为逐字不变。Linux 用 tmpfs 挂载（需 root/CAP_SYS_ADMIN），Windows 用 ImDisk
+  虚拟内存盘（需装驱动 + 提权），工具缺失时 supported=false + 原因，安静降级。
+- **理由**：用户指出 hdiutil 是 macOS 专属命令，希望 Linux/Windows 也能用，并希望
+  插件自己判断运行环境来选工具。三套驱动的差异集中在各自的命令形状与清点来源，
+  其余策略（水位、落盘、AI 清理、收割）完全复用，不能为跨平台重写一遍。
+- **代价**：Linux 建 tmpfs 要提权、Windows 要用户自行装内核驱动（插件不代装）；
+  tmpfs 没有卷标、ImDisk 的 `imdisk -l` 不输出卷标，所以两边靠挂载目录 basename /
+  格式化卷标的 `DSHTmp` 前缀来认领，约定更依赖命名而非注册表。新增 6 个文件、
+  56 项测试，全量 281 项通过；`npm run check` 通过；client.js 已重建。

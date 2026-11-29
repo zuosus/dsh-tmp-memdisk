@@ -134,9 +134,24 @@ Cordis 插件也改不了 syscall。所以策略是：**能导流的导流，导
 
 ## 内存盘清点与管理
 
-配置页的状态区会列出**本插件创建或管理的 memdisk**，即系统里由
-`hdiutil attach -nomount ram://N` 建出来的 RAM disk。清点每 15 秒随状态一起刷新，
-用三条线索判定归属（命中任一即算"管理的"）：
+插件按**运行环境自动选择**内存盘工具，探测集中在一个地方
+（`src/host/platform.js`）：优先看 `process.platform`，再查所需命令是否可用；
+用户无需手动配置驱动类型。
+
+| 平台 | 工具 | 建盘命令 | 清点来源 | 归属线索 | 权限 |
+| --- | --- | --- | --- | --- | --- |
+| macOS (`darwin`) | hdiutil + diskutil | `hdiutil attach -nomount ram://N` + `diskutil eraseDisk APFS` | `hdiutil info -plist` | 挂载点 / 卷名前缀 / 注册表 | 普通用户 |
+| Linux (`linux`) | tmpfs | `mount -t tmpfs -o size=Nm,mode=1777 tmpfs <dir>` | `/proc/mounts`（`size=` 在选项里） | 挂载目录 basename 前缀 `DSHTmp` | 需要 root / CAP_SYS_ADMIN |
+| Windows (`win32`) | ImDisk 虚拟盘 | `imdisk -a -t vm -s NM -m X: -p "/fs:ntfs /q /y /v:DSHTmp"` | `imdisk -l` + `Get-Volume` 卷标 | 卷标前缀 `DSHTmp` | 需要安装驱动 + 提权 |
+
+工具缺失或平台不支持时，这一段安静降级成配置页的一行说明，不抛异常、不阻塞其余
+配置；`memdisks.error` 带上原因（如 `missing required tool(s): hdiutil, diskutil`
+或 `ImDisk ... not found`）。Linux 未提权时清点/用量仍可读，创建返回 `needs-root`；
+Windows 未装 ImDisk 时返回 `imdisk-unavailable`，并提示安装命令
+（`choco install imdisk-toolkit`）。插件**不会**自行安装内核驱动。
+
+配置页的状态区会列出**本插件创建或管理的 memdisk**。清点每 15 秒随状态一起刷新，
+macOS 上用三条线索判定归属（命中任一即算"管理的"）：
 
 - 挂载点等于配置的 `mount`（默认 `/Volumes/DSHTmp`）——守护脚本建的卷也算；
 - 卷名等于配置挂载点的 basename，或守护 `tmpguard.conf` 里的 `VOL_NAME`；
@@ -189,7 +204,10 @@ Cordis 插件也改不了 syscall。所以策略是：**能导流的导流，导
 它是插件建的。任一步失败都会 detach 刚建出来的空卷，不留占内存的孤儿。创建口是
 `POST /dsh-tmp-memdisk/memdisk/create`，请求体 `{"sizeMb": 1024}`，可选 `name`。
 
-非 macOS 或 `hdiutil` 不可用时，这一段安静降级成一行说明，不报错也不阻塞其余配置。
+上面这条创建口在三个平台都可用：macOS 走 hdiutil 两步建盘，Linux 建一块 tmpfs
+挂载到 `mount`（路径须以 `DSHTmp` 开头，未提权返回 `needs-root`），Windows 建一块
+ImDisk 虚拟盘挂到盘符（卷标以 `DSHTmp` 开头，未装驱动或未提权返回明确错误）。
+工具不可用时安静降级成一行说明，不报错也不阻塞其余配置。
 
 ## 报告
 
