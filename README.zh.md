@@ -1,3 +1,5 @@
+![Temp disk guard hero](hero.png)
+
 # 临时目录守卫
 
 ## 一、解决了什么问题

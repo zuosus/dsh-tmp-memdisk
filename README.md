@@ -1,3 +1,5 @@
+![Temp disk guard hero](hero.png)
+
 # Temp disk guard
 
 ## 1. What problem it solves
