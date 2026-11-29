@@ -22,3 +22,22 @@
 ```
 
 绝大多数写入靠导流解决，漏网的靠收割兜底，内存盘靠监管保证不会被写爆。
+
+## 三、支持的平台
+
+插件会自行探测运行环境并选用对应的内存盘工具，无需手动配置驱动类型：
+
+| 平台 | 使用的工具 | 这里的「内存盘」是什么 | 前提条件 |
+| --- | --- | --- | --- |
+| macOS | `hdiutil` + `diskutil` | APFS 内存盘（`ram://N`） | 无 |
+| Linux | `mount -t tmpfs` | 一块按 MB 限额的 tmpfs 挂载 | 需要 root / `CAP_SYS_ADMIN` |
+| Windows | ImDisk 虚拟磁盘驱动 | 挂在盘符上的虚拟内存盘 | 需安装 ImDisk + 以管理员身份运行 |
+
+Linux 上插件会在以 `DSHTmp` 开头的目录下挂一块 tmpfs；Windows 上则创建一块带
+`DSHTmp` 卷标的 ImDisk `-t vm` 虚拟盘。`DSHTmp` 前缀与 macOS 上一样，是重启后
+找回已有盘的约定：插件按名字接回旧盘，而不是再建一块把内存翻倍占用。
+
+如果平台或所需工具不可用，磁盘监管照常工作，内存盘管理那一栏只会显示原因，不会
+抛错、也不会阻塞其余配置。插件**不会**替你安装内核驱动：Windows 上请先安装
+ImDisk（`choco install imdisk-toolkit`），Linux 上请以具备挂载 tmpfs 权限的身份
+运行 DSH。

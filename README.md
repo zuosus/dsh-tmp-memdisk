@@ -36,3 +36,26 @@ writes ──▶ RAM disk ──▶ drained to disk when nearly full
 
 Redirect handles the vast majority of writes, reap catches the stragglers, and
 supervision keeps the RAM disk from ever filling up.
+
+## 3. Supported platforms
+
+The plugin detects the runtime environment and picks the right RAM-disk tool
+automatically — there is nothing to configure by hand:
+
+| Platform | Tool used | What "RAM disk" means here | Requirements |
+|---|---|---|---|
+| macOS | `hdiutil` + `diskutil` | APFS RAM disk (`ram://N`) | none |
+| Linux | `mount -t tmpfs` | a tmpfs mount sized in MB | root / `CAP_SYS_ADMIN` |
+| Windows | ImDisk Virtual Disk Driver | a virtual-memory disk on a drive letter | ImDisk installed + elevated session |
+
+On Linux the plugin creates a tmpfs under a `DSHTmp`-prefixed directory; on
+Windows it creates an ImDisk `-t vm` disk with a `DSHTmp` volume label. The
+`DSHTmp` prefix is the same discovery convention used on macOS: after a restart
+the plugin finds its existing disk by name instead of creating a second one.
+
+If the platform or its required tool is unavailable, disk supervision still
+works and the RAM-disk management section simply reports why — it never throws
+or blocks the rest of the configuration page. The plugin does **not** install
+kernel drivers for you: on Windows install ImDisk first
+(`choco install imdisk-toolkit`), and on Linux run DSH with the privileges
+needed to mount tmpfs.
