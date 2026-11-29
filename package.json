@@ -1,7 +1,6 @@
 {
   "name": "dsh-tmp-memdisk",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
   "description": "Supervised memdisk for DSH temp writes: redirect process temp to a RAM disk, reap what still lands in /private/var, keep JSON reports.",
   "exports": {
