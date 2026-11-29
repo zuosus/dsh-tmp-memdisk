@@ -72,6 +72,14 @@ test('手动 AI 清理落盘文件：新路由、方法与按钮文案', () => {
   assert.match(source, /ROUTE_CLEAN_SPILL_AI,\s*\{ method: 'POST' \}/)
 })
 
+test('创建内存盘入口仅在没有 DSHTmp 盘时显示（用 canCreateMemdisk 守卫）', () => {
+  assert.ok(source.includes('function canCreateMemdisk(info)'), '缺显示条件函数')
+  assert.match(source, /const showCreate = canCreateMemdisk\(info\)/, '创建入口须由条件决定')
+  assert.match(source, /showCreate\s*\n?\s*\?\s*h\('div', \{ key: 'create'/, '创建块须被条件包裹')
+  // 一旦已有 DSHTmp 盘就不该再渲染创建控件（否则会建出第二块盘）
+  assert.match(source, /if \(entry\.matchedByPrefix === true\) return false/)
+})
+
 test('配置页文案用「已保存到硬盘」，不再出现裸「已落盘」', () => {
   assert.ok(source.includes("'spillAi.label': '用模型清理已保存到硬盘文件'"), '按钮文案应写「已保存到硬盘」')
   assert.ok(source.includes("'spillAi.empty': '没有可清理的已保存到硬盘条目'"), '空状态文案应写「已保存到硬盘」')

@@ -217,6 +217,37 @@ const DICT = { en: EN, zh: ZH }
 
 // ==== src/client/util.js ====
 // ---- 小工具 ----
+/** 本插件创建/管理的卷名前缀，也是"重启后能找回已有盘"的约定。 */
+const NAME_PREFIX = 'DSHTmp'
+/**
+ * 是否显示"创建内存盘"入口。
+ *
+ * 只要清点里出现一块名字带 DSHTmp 前缀的卷（或 host 用 matchedByPrefix 标出来），
+ * 就说明已经有一块本插件的盘，再建只会多占一份内存 —— 此时不显示创建。
+ * 状态还没读到（info 为空 / 非对象）时也一律不显示：宁可先空着，也不能在
+ * “尚不知道有没有盘”的时候给出创建入口，让用户误建第二块。
+ *
+ * @param {object|null} info /dsh-tmp-memdisk/state 的 memdisks 字段
+ * @returns {boolean}
+ */
+function canCreateMemdisk(info) {
+  const data = asObject(info)
+  // 还没有一份真正的清点结果（volumes 字段都不在）时按"尚不知道"处理，先不显示。
+  if (data === null || !Array.isArray(data.volumes)) return false
+  const prefix = typeof data.namePrefix === 'string' && data.namePrefix !== ''
+    ? data.namePrefix
+    : NAME_PREFIX
+  const volumes = data.volumes
+  const lower = prefix.toLowerCase()
+  for (const volume of volumes) {
+    const entry = asObject(volume)
+    if (entry === null) continue
+    if (entry.matchedByPrefix === true) return false
+    const name = typeof entry.name === 'string' ? entry.name : ''
+    if (name !== '' && name.toLowerCase().startsWith(lower)) return false
+  }
+  return true
+}
 /** 把 locale bind 函数包成带 {name} 插值的 t。 */
 function makeT(bind) {
   return function t(key, params) {
@@ -1157,6 +1188,9 @@ function MemdiskSection(props) {
       : ''
   const numeric = Number(sizeText)
   const sizeValid = Number.isFinite(numeric) && Math.round(numeric) >= minMb && Math.round(numeric) <= maxMb
+  // 已经有一块 DSHTmp 前缀的盘（或状态还没读到）时不给创建入口，避免多建一块、
+  // 让两份内存同时被占着。
+  const showCreate = canCreateMemdisk(info)
   return h('div', { className: 'dstg-memdisk' }, [
     h('div', { key: 'title', className: 'dstg-section-title' }, t('memdisk.title')),
     h('div', { key: 'hint', className: 'dstg-hint' }, t('memdisk.hint')),
@@ -1169,31 +1203,35 @@ function MemdiskSection(props) {
       : null,
     ...rows,
     h('div', { key: 'prefixHint', className: 'dstg-hint' }, t('memdisk.prefixHint')),
-    h('div', { key: 'create', className: 'dstg-memdisk-create' }, [
-      h('label', { key: 'label', className: 'dstg-hint', htmlFor: 'dstg-memdisk-size' }, t('memdisk.sizeMb')),
-      h('input', {
-        key: 'input',
-        id: 'dstg-memdisk-size',
-        className: 'dstg-number',
-        type: 'number',
-        inputMode: 'numeric',
-        min: minMb,
-        max: maxMb,
-        step: 1,
-        value: sizeText,
-        disabled: createState.running === true || !sizeValid,
-        onChange: (event) => setSizeText(event?.target?.value ?? ''),
-      }),
-      h('button', {
-        key: 'button',
-        type: 'button',
-        className: 'dstg-btn',
-        disabled: createState.running === true || !sizeValid || unsupported,
-        'aria-busy': createState.running === true ? 'true' : 'false',
-        onClick: () => props.onCreate(Math.round(numeric)),
-      }, createState.running === true ? t('memdisk.creating') : t('memdisk.create')),
-    ]),
-    h('div', { key: 'sizeHint', className: 'dstg-hint' }, t('memdisk.sizeHint', { min: minMb, max: maxMb, default: defaultMb })),
+    showCreate
+      ? h('div', { key: 'create', className: 'dstg-memdisk-create' }, [
+        h('label', { key: 'label', className: 'dstg-hint', htmlFor: 'dstg-memdisk-size' }, t('memdisk.sizeMb')),
+        h('input', {
+          key: 'input',
+          id: 'dstg-memdisk-size',
+          className: 'dstg-number',
+          type: 'number',
+          inputMode: 'numeric',
+          min: minMb,
+          max: maxMb,
+          step: 1,
+          value: sizeText,
+          disabled: createState.running === true || !sizeValid,
+          onChange: (event) => setSizeText(event?.target?.value ?? ''),
+        }),
+        h('button', {
+          key: 'button',
+          type: 'button',
+          className: 'dstg-btn',
+          disabled: createState.running === true || !sizeValid || unsupported,
+          'aria-busy': createState.running === true ? 'true' : 'false',
+          onClick: () => props.onCreate(Math.round(numeric)),
+        }, createState.running === true ? t('memdisk.creating') : t('memdisk.create')),
+      ])
+      : null,
+    showCreate
+      ? h('div', { key: 'sizeHint', className: 'dstg-hint' }, t('memdisk.sizeHint', { min: minMb, max: maxMb, default: defaultMb }))
+      : null,
     resultText === ''
       ? null
       : h('div', {
