@@ -105,3 +105,22 @@ FileSystemLabel 才能认出格式化时打了 `DSHTmp` 卷标的盘。探测同
 - **规矩**：配置页每加一个可编辑字段，必须三处同改——`config.js` schema、
   `readConfigValue` 投影、`client-form.test.js` 的运行断言（普通值、`{ get() }`
   volatile 引用、缺失默认各测一次）。别用「源码里有这个字符串」代替行为测试。
+
+## 2026-12-01 · 侧栏行要选「More 上方」的槽位，trailing 才是行内动态内容的位置
+
+- **现象**：需求是「左侧栏最下方、More 上面加一行 {卷名} 已占用 {百分比}，接近实时」。
+  第一反应是把动态文本放进 `sidebar.panellist` 的 label，但 label 是静态字符串，
+  且面板行是可点按钮——把实时数字塞进去既不更新也不合适。
+- **根因**：`sidebar.panellist` 只负责「有哪些行」，行内的非交互内容要走同 id 的
+  `sidebar.panellist.trailing`（行尾内联）。动态数据不能靠 slot 机制本身（slot 不
+  轮询），必须由插件自己的 React 组件（`SidebarUsageTrailing`）在 effect 里拉
+  `GET /dsh-tmp-memdisk/usage` 并 setState。面板行本身注册 `main` 时若不配同 id 的
+  `main` 组件，点它会抛（布局要求每个面板 id 都有主面板）——这里直接复用
+  `ConfigCard`，让这一行同时是回到设置页的入口。
+- **漏检原因**：`sidebar.panellist.trailing` 在 dsh-client-ui-sidebar 里不是必选
+  槽位，文档里没有「每行都要配 trailing」的强约束，靠的是「同 id 才落在该行」。
+- **规矩**：侧栏里要动态内容，注册 `sidebar.panellist`（行）+ 同 id
+  `sidebar.panellist.trailing`（行内动态）+ 同 id `main`（主面板）三件套；动态
+  值由插件组件自拉自渲染，别指望 slot 帮你轮询。轻量用量走独立 `statfs` 路由，
+  不要复用重的 `buildState`（会触发清点/du/模型目录，一次几十毫秒到几秒，2 秒
+  轮询扛不住）。

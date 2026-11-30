@@ -46,6 +46,23 @@ test('resolveConfig：激增阈值与冷却有下限，非数字退回默认', (
   assert.equal(resolveConfig({ surgeCooldownMinutes: 'abc' }).surgeCooldownMinutes, 10)
 })
 
+test('resolveConfig：侧栏用量开关默认打开，且只有明确 false 才算关', () => {
+  assert.equal(resolveConfig().sidebarUsage, true, '默认显示侧栏那一行')
+  assert.equal(resolveConfig({ sidebarUsage: true }).sidebarUsage, true)
+  assert.equal(resolveConfig({ sidebarUsage: false }).sidebarUsage, false)
+  // 缺失 / undefined / 其它垃圾值都按默认打开，别因为一次读取失败就把整行弄没
+  assert.equal(resolveConfig({ sidebarUsage: undefined }).sidebarUsage, true)
+  assert.equal(resolveConfig({ sidebarUsage: 'no' }).sidebarUsage, true)
+})
+
+test('resolveConfig：侧栏用量开关是 volatile，改完立即生效', () => {
+  let enabled = true
+  const raw = { sidebarUsage: { get: () => enabled } }
+  assert.equal(resolveConfig(raw).sidebarUsage, true)
+  enabled = false
+  assert.equal(resolveConfig(raw).sidebarUsage, false, '同一个 raw 再解析应看到新值')
+})
+
 test('resolveConfig：volatile 包装每轮现读，改值立即反映', () => {
   let live = false
   const raw = { aiCleanup: { get: () => live }, aiCleanupThresholdPct: { get: () => 75 } }

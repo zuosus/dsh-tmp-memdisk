@@ -46,6 +46,8 @@ export const Config = z.object({
     .description('用量相对上次采样增加多少 MB 算一次激增'),
   surgeCooldownMinutes: z.number().step(1).min(1).max(1440).default(DEFAULTS.surgeCooldownMinutes).volatile()
     .description('两次激增注入之间的冷却时间（分钟）'),
+  sidebarUsage: z.boolean().default(DEFAULTS.sidebarUsage).volatile()
+    .description('在左侧栏最下方（More 上方）显示内存盘用量一行，每两秒刷新'),
 })
 
 /**
@@ -128,5 +130,7 @@ export function resolveConfig(raw = {}) {
     injectOnSurge: volatileValue(raw.injectOnSurge, DEFAULTS.injectOnSurge) === true,
     surgeDeltaMb: positive(volatileValue(raw.surgeDeltaMb, DEFAULTS.surgeDeltaMb), DEFAULTS.surgeDeltaMb, 1),
     surgeCooldownMinutes: positive(volatileValue(raw.surgeCooldownMinutes, DEFAULTS.surgeCooldownMinutes), DEFAULTS.surgeCooldownMinutes, 1),
+    // 默认打开：只有明确写成 false 才算关。
+    sidebarUsage: volatileValue(raw.sidebarUsage, DEFAULTS.sidebarUsage) !== false,
   }
 }

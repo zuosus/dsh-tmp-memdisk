@@ -193,6 +193,17 @@ test('readConfigValue：本地回显叠上去后，激增开关立刻显示为�
   assert.equal(readConfigValue(mergeLocal(host, local)).injectOnSurge, true)
 })
 
+test('readConfigValue：侧栏用量开关同样必须随行读出（默认打开）', () => {
+  const on = readConfigValue(snapshotOf({ ...HOST_VALUE, sidebarUsage: true }, 7))
+  assert.equal(on.sidebarUsage, true)
+  const off = readConfigValue(snapshotOf({ ...HOST_VALUE, sidebarUsage: false }, 7))
+  assert.equal(off.sidebarUsage, false, 'false 要读出 false，否则关不掉侧栏那一行')
+  const wrapped = readConfigValue(snapshotOf({ ...HOST_VALUE, sidebarUsage: { get: () => false } }, 7))
+  assert.equal(wrapped.sidebarUsage, false, 'volatile 字段在快照里是 { get() } 引用')
+  const missing = readConfigValue(snapshotOf(HOST_VALUE, 7))
+  assert.equal(missing.sidebarUsage, true, '快照缺失该字段时按默认打开')
+})
+
 test('describeSpillClean：删除数与腾出空间，附加模型理由', () => {
   const t = (key, params) => {
     if (key === 'spillAi.done') return `done ${params.count} ${params.mb}`

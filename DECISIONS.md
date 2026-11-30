@@ -264,3 +264,29 @@
 - **验证**：新增 `test/memdisk-size-input.test.js`——按构建顺序求值片段、覆盖 `h`
   与 `React` 句柄，直接渲染 `MemdiskSection` 模拟 `2000 → '' → '5' → '50' → '500'`
   连续输入。先红（5 项失败）后绿；`client.js` 重建，全量 287 项通过。
+
+## 2026-12-01 · 侧栏用量行落在 sidebar.panellist，数据走独立的 statfs 路由
+
+- **决定**：在左侧栏最下方、More 上方加一行「{卷名} 已占用 {百分比}」，由 volatile
+  开关 `sidebarUsage` 控制（默认开）。行本身注册在 `sidebar.panellist`（面板行
+  列表，More 紧跟其后），实时百分比注册在同一 id 的 `sidebar.panellist.trailing`
+  （行尾非交互内联内容），再注册一个同 id 的 `main` 面板复用配置卡片。
+  数据走新路由 `GET /dsh-tmp-memdisk/usage`：只做一次 statfs，1.5 秒 TTL 缓存 +
+  并发合流，客户端 2 秒轮询且只在页面可见时请求。
+- **理由**：用户要"接近实时"——配置页的 15 秒轮询与 `buildState()` 都不行：
+  后者要清点全部内存盘、du 溢出目录、列模型目录，一次几十毫秒到几秒，按 2 秒
+  的节拍调会把 CPU 和 IO 占住。statfs 是内核调用，没有子进程，轮询代价趋近于零。
+  选 panellist 而不是 `sidebar.workspaces`（被工作区浏览器占着）或
+  `sidebar.footer.action`（在 Settings 下方，即 More 之后），因为只有面板行
+  正好落在 More 上方。行是可点按钮，点它会 `selectPanel(id)`，而布局对没有
+  `main` 注册的 id 直接抛错，所以 main 注册是必需品，顺便让这一行成为回到
+  配置页的入口。
+- **代价**：折叠成窄条时这一行也在，只显示百分比（角标式）；`main` 槽里多了
+  `tmpguard` 这个 key；新路由让 routes 测试的计数断言从 5 变 6（LESSONS
+  2026-11-29 那条规矩的又一次验证）。卷名在 Windows 上只有盘符时取不到，
+  退用"清点里观察到的挂载点→卷名"映射，配置页的 `buildState()` 顺手喂进来，
+  侧栏路径上永远不起子进程。
+- **验证**：先红后绿——`test/usage-snapshot.test.js` 12 例（名字优先级 / TTL /
+  合流 / 不抛）、`test/sidebar-usage.test.js` 16 例（文案 / 轮询生命周期 /
+  装拆）、routes 6 条、config 与 client-form 各 3 例新增；`npm run check`
+  全绿（322 项）。`client.js` 重新构建，片段行数全部在 500 行预算内。

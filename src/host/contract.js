@@ -18,6 +18,15 @@ export const DATA_DIR_NAME = 'dsh-tmp-memdisk'
 /** 只读状态快照。 */
 export const ROUTE_STATE = '/dsh-tmp-memdisk/state'
 
+/**
+ * 侧栏那一行用的轻量用量快照（只 statfs，不起子进程）。
+ *
+ * 与 ROUTE_STATE 分开的原因：状态接口要清点所有内存盘、量溢出目录、列模型
+ * 目录，一次几百毫秒到几秒；侧栏那一行是常驻的、前后台都会轮询，扛不住那个
+ * 成本，也不该因为模型目录读失败而整行消失。
+ */
+export const ROUTE_USAGE = '/dsh-tmp-memdisk/usage'
+
 /** 立即跑一轮评估（AI 或落盘），返回本轮结果。 */
 export const ROUTE_RUN = '/dsh-tmp-memdisk/run'
 
@@ -59,6 +68,8 @@ export const DEFAULTS = {
   injectOnSurge: false,
   surgeDeltaMb: 256,
   surgeCooldownMinutes: 10,
+  // 侧栏那一行用量默认打开：它是本插件最省事的存在感，不必先去配置页开启。
+  sidebarUsage: true,
 }
 
 /** 阈值百分比的可接受范围。 */

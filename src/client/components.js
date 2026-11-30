@@ -463,6 +463,16 @@ function ConfigCard(props) {
       disabled: !editable,
       onChange: (next) => write('injectOnSurge', next),
     }),
+    h(SwitchRow, {
+      key: 'sidebar',
+      t,
+      field: 'sidebarUsage',
+      titleKey: 'switch.sidebar.title',
+      hintKey: 'switch.sidebar.hint',
+      checked: config.sidebarUsage,
+      disabled: !editable,
+      onChange: (next) => write('sidebarUsage', next),
+    }),
     h(MemdiskSection, {
       key: 'memdisk',
       t,

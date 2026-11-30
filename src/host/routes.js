@@ -15,6 +15,7 @@ import {
   ROUTE_MEMDISK_CREATE,
   ROUTE_RUN,
   ROUTE_STATE,
+  ROUTE_USAGE,
 } from './contract.js'
 
 /** 所有响应共用这两个头：状态会变，不能让浏览器或代理缓存。 */
@@ -184,7 +185,7 @@ function resolveServer(ctx) {
 }
 
 /**
- * 注册三条路由。
+ * 注册六条路由。
  *
  * @param {object} options
  * @param {object} options.ctx 插件上下文（用它的 webServer）
@@ -193,6 +194,7 @@ function resolveServer(ctx) {
  * @param {() => Promise<object>} options.clearSpill 清空溢写目录
  * @param {() => Promise<object>} options.cleanSpill 用模型清理已落盘文件
  * @param {(body: object) => Promise<object>} options.createVolume 创建内存盘
+ * @param {() => Promise<object>} [options.usage] 侧栏用的轻量用量快照
  * @param {object} [options.logger] 有 warn 就记一笔，缺省静默
  * @returns {() => void} 撤掉所有注册的 disposer（可重复调用）
  */
@@ -203,6 +205,7 @@ export function registerRoutes({
   clearSpill,
   cleanSpill,
   createVolume,
+  usage,
   logger,
 } = {}) {
   const server = resolveServer(ctx)
@@ -222,6 +225,8 @@ export function registerRoutes({
   }
 
   add(ROUTE_STATE, stateHandler(buildState, logger))
+  // 侧栏那一行：和状态接口同一个 handler 形状（GET/HEAD），但走的是只 statfs 的轻量快照。
+  add(ROUTE_USAGE, stateHandler(usage, logger))
   add(ROUTE_RUN, postHandler(runOnce, logger, '手动清理'))
   add(ROUTE_CLEAR_SPILL, postHandler(clearSpill, logger, '清空溢写目录'))
   add(ROUTE_CLEAN_SPILL_AI, postHandler(cleanSpill, logger, 'AI 清理落盘文件'))

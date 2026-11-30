@@ -206,19 +206,28 @@ function clampThreshold(raw) {
   if (rounded > THRESHOLD_MAX) return THRESHOLD_MAX
   return rounded
 }
-/** 从快照的 value 里取本页关心的四个字段，缺失时用 schema 默认值。 */
+/**
+ * 从快照的 value 里取本页关心的字段，缺失时用 schema 默认值。
+ *
+ * 这是一份**手写白名单**：每加一个可编辑字段，都要在这里补一行（LESSONS
+ * 2026-12-01 记过一次漏扩展投影，结果「写进去了但界面弹回」，被当成保存失败）。
+ * 漏掉时读到的是 undefined，受控控件会画成"关/空"。
+ */
 function readConfigValue(snapshot) {
   const source = asObject(snapshot) === null ? {} : asObject(snapshot.value) ?? {}
   const aiCleanup = unwrap(source.aiCleanup)
   const model = unwrap(source.aiCleanupModel)
   const notify = unwrap(source.notifyOnCleanup)
   const surge = unwrap(source.injectOnSurge)
+  const sidebarUsage = unwrap(source.sidebarUsage)
   return {
     aiCleanup: aiCleanup === true,
     aiCleanupThresholdPct: clampThreshold(unwrap(source.aiCleanupThresholdPct)),
     aiCleanupModel: typeof model === 'string' ? model : '',
     notifyOnCleanup: notify !== false,
     injectOnSurge: surge === true,
+    // 默认打开：只有明确写成 false 才算关（与 schema 默认值一致）。
+    sidebarUsage: sidebarUsage !== false,
   }
 }
 /** 只有 Host 明确就绪且可写时才允许操作控件。 */

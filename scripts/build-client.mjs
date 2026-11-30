@@ -30,6 +30,7 @@ const SOURCES = [
   'src/client/styles.js',
   'src/client/hooks.js',
   'src/client/components.js',
+  'src/client/sidebar.js',
   'src/client/main.js',
 ]
 

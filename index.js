@@ -12,6 +12,7 @@ import { syncGuardConf } from './src/host/guard-conf.js'
 import { createSurgeDetector } from './src/host/surge.js'
 import { createAgentNotifier } from './src/host/agent-inject.js'
 import { readVolumeUsage } from './src/host/usage.js'
+import { createUsageSnapshot } from './src/host/usage-snapshot.js'
 
 /**
  * dsh-tmp-memdisk — 让 DSH 对 /private/var 的临时写入落到受监管的内存盘。
@@ -214,6 +215,18 @@ export function apply(ctx, config = {}, deps = {}) {
     return volumeReady(cfg)
   }
 
+  /**
+   * 侧栏那一行用的轻量快照（只 statfs）。
+   *
+   * 名字来源按可靠度排：启动时"按前缀接回"的卷名 > 清点里观察到的同名挂载点 >
+   * 挂载点最后一段。清点结果不额外去跑：buildState 本来就会清点，顺手喂进来
+   * 即可，侧栏的轮询路径上永远不起子进程。
+   */
+  const usageSnapshot = createUsageSnapshot({
+    readUsage: readVolumeUsage,
+    target: () => ({ mount: activeMount, name: typeof adoption.name === 'string' ? adoption.name : '' }),
+  })
+
   const engine = createEngine({
     ctx,
     getConfig,
@@ -304,11 +317,19 @@ export function apply(ctx, config = {}, deps = {}) {
     }
     const unregister = registerRoutes({
       ctx,
-      buildState: () => engine.buildState(),
+      // 配置页的状态快照顺手把内存盘名喂给侧栏快照：两边读的是同一份清点，
+      // 不必为了一次取名再跑一遍 hdiutil / ImDisk。
+      buildState: async () => {
+        const state = await engine.buildState()
+        const memdisks = state !== null && typeof state === 'object' ? state.memdisks : null
+        if (memdisks !== null && typeof memdisks === 'object') usageSnapshot.observe(memdisks.volumes)
+        return state
+      },
       runOnce: () => engine.evaluate({ manual: true }),
       clearSpill: () => engine.clearSpill(),
       cleanSpill: () => engine.cleanupSpilledWithAi(),
       createVolume: (options) => engine.createVolume(options),
+      usage: () => usageSnapshot.snapshot(),
       logger: ctx.logger ?? undefined,
     })
     const timer = setInterval(() => {

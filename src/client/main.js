@@ -71,6 +71,16 @@ window.__ModuleLoader__.load({
         )
         register(ROW_SLOT, ROW_KEY, 'tmpguard: row config')
         register(BUNDLE_SLOT, PACKAGE_NAME, 'tmpguard: bundle config')
+
+        // 侧栏那一行：开关在配置页上，改完立刻装/拆，不需要重载插件。
+        ctx.effect(() => {
+          const usage = createSidebarUsage(ctx, { t, form: fallbackForm })
+          const stop = typeof usage.start === 'function' ? usage.start() : () => {}
+          return () => {
+            if (typeof stop === 'function') stop()
+            usage.dispose()
+          }
+        }, 'tmpguard: sidebar usage')
       },
     }
   },

@@ -43,4 +43,6 @@ const CSS = [
   '.dstg-badge{font-size:11px;line-height:1.4;padding:1px 6px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));color:var(--dsw-alias-label-caption,#8a8a8a)}',
   '.dstg-badge[data-kind="active"]{color:var(--dsw-alias-brand-primary,#4c8dff);border-color:var(--dsw-alias-brand-primary,#4c8dff)}',
   '.dstg-badge[data-kind="prefix"]{color:var(--dsw-alias-state-warn-primary,#e67700);border-color:var(--dsw-alias-state-warn-primary,#e67700)}',
+  '.dstg-side-usage{font-variant-numeric:tabular-nums;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}',
+  '.dstg-side-usage[data-state="error"]{color:var(--dsw-alias-state-warn-primary,#e67700)}',
 ].join('')

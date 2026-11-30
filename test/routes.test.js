@@ -13,6 +13,7 @@ import {
   ROUTE_MEMDISK_CREATE,
   ROUTE_RUN,
   ROUTE_STATE,
+  ROUTE_USAGE,
 } from '../src/host/contract.js'
 import { registerRoutes } from '../src/host/routes.js'
 
@@ -69,7 +70,7 @@ function fakeCtx({ failOnPath } = {}) {
 /** 注册一遍，返回断言要用的东西。 */
 function setup(overrides = {}) {
   const fake = fakeCtx(overrides)
-  const calls = { buildState: 0, runOnce: 0, clearSpill: 0, cleanSpill: 0 }
+  const calls = { buildState: 0, runOnce: 0, clearSpill: 0, cleanSpill: 0, usage: 0 }
   const warnings = []
   const handlers = overrides.handlers ?? {}
   const dispose = registerRoutes({
@@ -90,6 +91,10 @@ function setup(overrides = {}) {
       calls.cleanSpill += 1
       return { action: 'spill-ai', deleted: 1, freedMb: 4 }
     }),
+    usage: handlers.usage ?? (async () => {
+      calls.usage += 1
+      return { at: '2026-01-01T00:00:00.000Z', name: 'DSHTmp', mounted: true, pct: 42 }
+    }),
     createVolume: handlers.createVolume ?? (async () => ({ ok: false, error: 'not-configured' })),
     logger: 'logger' in overrides ? overrides.logger : { warn: (message) => warnings.push(message) },
   })
@@ -105,10 +110,10 @@ async function call(route, method) {
   return { res, req }
 }
 
-test('registerRoutes：五条路由都用 exact + auth:required 注册', () => {
+test('registerRoutes：六条路由都用 exact + auth:required 注册', () => {
   const { routes, byPath } = setup()
-  assert.equal(routes.length, 5)
-  for (const path of [ROUTE_STATE, ROUTE_RUN, ROUTE_CLEAR_SPILL, ROUTE_CLEAN_SPILL_AI, ROUTE_MEMDISK_CREATE]) {
+  assert.equal(routes.length, 6)
+  for (const path of [ROUTE_STATE, ROUTE_RUN, ROUTE_CLEAR_SPILL, ROUTE_CLEAN_SPILL_AI, ROUTE_MEMDISK_CREATE, ROUTE_USAGE]) {
     const route = byPath.get(path)
     assert.ok(route, `缺少路由 ${path}`)
     assert.equal(route.kind, 'exact')
@@ -140,6 +145,35 @@ test('registerRoutes：状态接口拒绝 POST 并给 Allow 头', async () => {
   assert.equal(res.status, 405)
   assert.equal(res.headers.allow, 'GET, HEAD')
   assert.equal(calls.buildState, 0, '方法不对时不该真正构建状态')
+})
+
+test('registerRoutes：GET /usage 给侧栏的轻量快照，HEAD 只回头，POST 被拒', async () => {
+  const { byPath, calls } = setup()
+  const route = byPath.get(ROUTE_USAGE)
+
+  const got = await call(route, 'GET')
+  assert.equal(got.res.status, 200)
+  assert.equal(got.res.headers['content-type'], 'application/json; charset=utf-8')
+  assert.equal(got.res.headers['cache-control'], 'no-store', '轮询接口不能被缓存')
+  const body = JSON.parse(got.res.body)
+  assert.equal(body.name, 'DSHTmp')
+  assert.equal(body.pct, 42)
+  assert.equal(body.mounted, true)
+  assert.equal(calls.usage, 1)
+
+  const rejected = await call(route, 'POST')
+  assert.equal(rejected.res.status, 405)
+  assert.equal(rejected.res.headers.allow, 'GET, HEAD')
+  assert.equal(calls.usage, 1, '方法不对时不该再去量盘')
+})
+
+test('registerRoutes：/usage 测量失败时给 500 + error，不抛给事件循环', async () => {
+  const { byPath } = setup({
+    handlers: { usage: async () => { throw new Error('statfs down') } },
+  })
+  const { res } = await call(byPath.get(ROUTE_USAGE), 'GET')
+  assert.equal(res.status, 500)
+  assert.equal(JSON.parse(res.body).error, 'statfs down')
 })
 
 test('registerRoutes：POST /run 跑一轮评估，GET 被拒', async () => {
@@ -255,18 +289,18 @@ test('registerRoutes：没有 webServer 时返回空 disposer 并记 warn', () =
 
 test('registerRoutes：disposer 撤掉所有注册且可重复调用', () => {
   const { routes, disposed, dispose } = setup()
-  assert.equal(routes.length, 5)
+  assert.equal(routes.length, 6)
   dispose()
-  assert.equal(disposed.length, 5)
+  assert.equal(disposed.length, 6)
   dispose()
-  assert.equal(disposed.length, 5, '重复调用不应重复注销')
+  assert.equal(disposed.length, 6, '重复调用不应重复注销')
 })
 
 test('registerRoutes：单条注册失败不影响其余，并记下日志', () => {
   const warnings = []
   const { routes, disposed, dispose } = setup({ failOnPath: ROUTE_RUN, logger: { warn: (m) => warnings.push(m) } })
-  assert.equal(routes.length, 4)
+  assert.equal(routes.length, 5)
   assert.ok(warnings.some((message) => message.includes(ROUTE_RUN)), `应记下失败的路由: ${warnings}`)
   dispose()
-  assert.equal(disposed.length, 4)
+  assert.equal(disposed.length, 5)
 })

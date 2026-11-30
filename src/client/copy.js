@@ -25,6 +25,8 @@ const BUNDLE_SLOT = 'plugins.bundle.config'
 /** 行配置页的 key：`<包名>#<行 id>`。 */
 const ROW_KEY = 'dsh-tmp-memdisk#dsh-tmp-memdisk'
 const ROUTE_STATE = '/dsh-tmp-memdisk/state'
+/** 侧栏那一行用的轻量用量快照（只 statfs，2 秒轮询扛得住）。 */
+const ROUTE_USAGE = '/dsh-tmp-memdisk/usage'
 const ROUTE_RUN = '/dsh-tmp-memdisk/run'
 const ROUTE_MEMDISK_CREATE = '/dsh-tmp-memdisk/memdisk/create'
 const ROUTE_CLEAN_SPILL_AI = '/dsh-tmp-memdisk/spill/ai-clean'
@@ -125,6 +127,15 @@ const EN = {
   'memdisk.badgeActive': 'in use',
   'memdisk.adopted': 'Reconnected to {name} at {mount} (configured {configured} was not mounted).',
   'memdisk.nameRule': 'Name must start with DSHTmp.',
+  'switch.sidebar.title': 'Usage line in the sidebar',
+  'switch.sidebar.hint': 'Adds one line at the bottom of the left sidebar, just above More: the RAM disk name and how full it is, refreshed every couple of seconds. Turn it off to remove the line; the row is also the way back to this settings page.',
+  'sidebar.panel.label': 'RAM disk usage',
+  'sidebar.panel.fallback': 'RAM disk',
+  'sidebar.usage.used': '{name} used {pct}%',
+  'sidebar.usage.pctOnly': '{pct}%',
+  'sidebar.usage.unmounted': '{name} not mounted',
+  'sidebar.usage.unknown': '{name} usage unknown',
+  'sidebar.usage.loading': 'Reading RAM disk usage…',
 }
 const ZH = {
   summary: 'AI 清理、阈值、模型与通知设置',
@@ -212,5 +223,14 @@ const ZH = {
   'memdisk.badgeActive': '正在使用',
   'memdisk.adopted': '已接回 {name}（{mount}）：配置的 {configured} 当时未挂载。',
   'memdisk.nameRule': '卷名必须以 DSHTmp 开头。',
+  'switch.sidebar.title': '侧栏用量行',
+  'switch.sidebar.hint': '在左侧栏最下方、More 上方加一行：显示内存盘名字与已占用百分比，每两秒刷新一次。关掉即移除这一行；这一行同时也是回到本设置页的入口。',
+  'sidebar.panel.label': '内存盘用量',
+  'sidebar.panel.fallback': '内存盘',
+  'sidebar.usage.used': '{name} 已占用 {pct}%',
+  'sidebar.usage.pctOnly': '{pct}%',
+  'sidebar.usage.unmounted': '{name} 未挂载',
+  'sidebar.usage.unknown': '{name} 占用未知',
+  'sidebar.usage.loading': '正在读取内存盘用量…',
 }
 const DICT = { en: EN, zh: ZH }
