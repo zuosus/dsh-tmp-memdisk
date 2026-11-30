@@ -330,6 +330,10 @@ function MemdiskSection(props) {
       : ''
   const numeric = Number(sizeText)
   const sizeValid = Number.isFinite(numeric) && Math.round(numeric) >= minMb && Math.round(numeric) <= maxMb
+  // 空草稿不算「输错」：那是用户正在删字，别用红字催他。中间态（默认 2000
+  // 删剩一个 5）同理，只在按钮上体现，输入框本身绝不被禁用——否则敲到一半
+  // 就锁死，改不回去了。
+  const sizeInvalid = String(sizeText).trim() !== '' && !sizeValid
   // 已经有一块 DSHTmp 前缀的盘（或状态还没读到）时不给创建入口，避免多建一块、
   // 让两份内存同时被占着。
   const showCreate = canCreateMemdisk(info)
@@ -351,14 +355,18 @@ function MemdiskSection(props) {
         h('input', {
           key: 'input',
           id: 'dstg-memdisk-size',
-          className: 'dstg-number',
+          className: sizeInvalid ? 'dstg-number dstg-number-invalid' : 'dstg-number',
           type: 'number',
           inputMode: 'numeric',
           min: minMb,
           max: maxMb,
           step: 1,
           value: sizeText,
-          disabled: createState.running === true || !sizeValid,
+          // 只有请求进行中才禁用输入框。容量是否合法只决定按钮能不能点，
+          // 写在这里会让用户敲到一半（2000 → 5）就被锁死，打不出后面的数字。
+          disabled: createState.running === true,
+          'aria-invalid': sizeInvalid ? 'true' : 'false',
+          'aria-describedby': 'dstg-memdisk-size-hint',
           onChange: (event) => setSizeText(event?.target?.value ?? ''),
         }),
         h('button', {
@@ -372,7 +380,13 @@ function MemdiskSection(props) {
       ])
       : null,
     showCreate
-      ? h('div', { key: 'sizeHint', className: 'dstg-hint' }, t('memdisk.sizeHint', { min: minMb, max: maxMb, default: defaultMb }))
+      ? h('div', { key: 'sizeHint', id: 'dstg-memdisk-size-hint', className: 'dstg-hint' }, [
+        t('memdisk.sizeHint', { min: minMb, max: maxMb, default: defaultMb }),
+        sizeInvalid
+          ? h('span', { key: 'invalid', className: 'dstg-invalid', role: 'alert' },
+            t('memdisk.sizeInvalid', { min: minMb, max: maxMb }))
+          : null,
+      ])
       : null,
     resultText === ''
       ? null

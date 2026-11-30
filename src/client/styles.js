@@ -18,6 +18,8 @@ const CSS = [
   '.dstg-switch:disabled{opacity:.45;cursor:default}',
   '.dstg-number{width:64px;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:6px;background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;font:inherit;font-size:12px;text-align:right;box-sizing:border-box}',
   '.dstg-number:focus-visible,.dstg-range:focus-visible,.dstg-select:focus-visible,.dstg-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4c8dff);outline-offset:1px}',
+  '.dstg-number-invalid{border-color:var(--dsw-alias-state-error-primary,#c92a2a)}',
+  '.dstg-invalid{display:block;margin-top:2px;color:var(--dsw-alias-state-error-primary,#c92a2a)}',
   '.dstg-unit{font-size:12px;color:var(--dsw-alias-label-caption,#8a8a8a)}',
   '.dstg-range{width:132px;accent-color:var(--dsw-alias-brand-primary,#4c8dff)}',
   '.dstg-select{min-width:210px;max-width:280px;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:6px;background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;font:inherit;font-size:12px}',

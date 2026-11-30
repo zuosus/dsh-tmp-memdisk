@@ -115,6 +115,7 @@ const EN = {
   'memdisk.error': 'Could not read RAM disks: {message}',
   'memdisk.sizeMb': 'Size (MB)',
   'memdisk.sizeHint': 'Between {min} and {max} MB. Default {default}.',
+  'memdisk.sizeInvalid': 'Enter a whole number between {min} and {max} MB.',
   'memdisk.create': 'Create RAM disk',
   'memdisk.creating': 'Creating…',
   'memdisk.created': 'Created {name} ({sizeMb} MB) at {mount}',
@@ -201,6 +202,7 @@ const ZH = {
   'memdisk.error': '读取内存盘失败：{message}',
   'memdisk.sizeMb': '容量（MB）',
   'memdisk.sizeHint': '范围 {min}–{max} MB，默认 {default}。',
+  'memdisk.sizeInvalid': '请填 {min}–{max} 之间的整数（单位 MB）。',
   'memdisk.create': '创建内存盘',
   'memdisk.creating': '正在创建…',
   'memdisk.created': '已创建 {name}（{sizeMb} MB），挂载于 {mount}',
@@ -657,6 +659,8 @@ const CSS = [
   '.dstg-switch:disabled{opacity:.45;cursor:default}',
   '.dstg-number{width:64px;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:6px;background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;font:inherit;font-size:12px;text-align:right;box-sizing:border-box}',
   '.dstg-number:focus-visible,.dstg-range:focus-visible,.dstg-select:focus-visible,.dstg-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4c8dff);outline-offset:1px}',
+  '.dstg-number-invalid{border-color:var(--dsw-alias-state-error-primary,#c92a2a)}',
+  '.dstg-invalid{display:block;margin-top:2px;color:var(--dsw-alias-state-error-primary,#c92a2a)}',
   '.dstg-unit{font-size:12px;color:var(--dsw-alias-label-caption,#8a8a8a)}',
   '.dstg-range{width:132px;accent-color:var(--dsw-alias-brand-primary,#4c8dff)}',
   '.dstg-select{min-width:210px;max-width:280px;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:6px;background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;font:inherit;font-size:12px}',
@@ -1192,6 +1196,10 @@ function MemdiskSection(props) {
       : ''
   const numeric = Number(sizeText)
   const sizeValid = Number.isFinite(numeric) && Math.round(numeric) >= minMb && Math.round(numeric) <= maxMb
+  // 空草稿不算「输错」：那是用户正在删字，别用红字催他。中间态（默认 2000
+  // 删剩一个 5）同理，只在按钮上体现，输入框本身绝不被禁用——否则敲到一半
+  // 就锁死，改不回去了。
+  const sizeInvalid = String(sizeText).trim() !== '' && !sizeValid
   // 已经有一块 DSHTmp 前缀的盘（或状态还没读到）时不给创建入口，避免多建一块、
   // 让两份内存同时被占着。
   const showCreate = canCreateMemdisk(info)
@@ -1213,14 +1221,18 @@ function MemdiskSection(props) {
         h('input', {
           key: 'input',
           id: 'dstg-memdisk-size',
-          className: 'dstg-number',
+          className: sizeInvalid ? 'dstg-number dstg-number-invalid' : 'dstg-number',
           type: 'number',
           inputMode: 'numeric',
           min: minMb,
           max: maxMb,
           step: 1,
           value: sizeText,
-          disabled: createState.running === true || !sizeValid,
+          // 只有请求进行中才禁用输入框。容量是否合法只决定按钮能不能点，
+          // 写在这里会让用户敲到一半（2000 → 5）就被锁死，打不出后面的数字。
+          disabled: createState.running === true,
+          'aria-invalid': sizeInvalid ? 'true' : 'false',
+          'aria-describedby': 'dstg-memdisk-size-hint',
           onChange: (event) => setSizeText(event?.target?.value ?? ''),
         }),
         h('button', {
@@ -1234,7 +1246,13 @@ function MemdiskSection(props) {
       ])
       : null,
     showCreate
-      ? h('div', { key: 'sizeHint', className: 'dstg-hint' }, t('memdisk.sizeHint', { min: minMb, max: maxMb, default: defaultMb }))
+      ? h('div', { key: 'sizeHint', id: 'dstg-memdisk-size-hint', className: 'dstg-hint' }, [
+        t('memdisk.sizeHint', { min: minMb, max: maxMb, default: defaultMb }),
+        sizeInvalid
+          ? h('span', { key: 'invalid', className: 'dstg-invalid', role: 'alert' },
+            t('memdisk.sizeInvalid', { min: minMb, max: maxMb }))
+          : null,
+      ])
       : null,
     resultText === ''
       ? null
