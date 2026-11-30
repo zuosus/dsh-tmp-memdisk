@@ -27,9 +27,9 @@ Three layers, each covering what the previous one misses:
    directory. A timer sweeps the stale leftovers from there into a holding area.
 3. **Supervise** — a RAM disk has a fixed size, and filling it fails the build. A
    background watcher tracks usage, warns when it runs high, and drains the
-   contents to disk when idle to free space again. A line at the bottom of the
-   left sidebar (just above More) keeps showing "{name} used {pct}%" live,
-   refreshed every couple of seconds; it can be turned off in the settings.
+   contents to disk when idle to free space again. A line under Workspaces in
+   the left sidebar keeps showing "{name} used {pct}%" live, refreshed every
+   couple of seconds; it is display only and can be turned off in the settings.
 
 ```
 writes ──▶ RAM disk ──▶ drained to disk when nearly full

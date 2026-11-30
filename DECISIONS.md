@@ -290,3 +290,23 @@
   合流 / 不抛）、`test/sidebar-usage.test.js` 16 例（文案 / 轮询生命周期 /
   装拆）、routes 6 条、config 与 client-form 各 3 例新增；`npm run check`
   全绿（322 项）。`client.js` 重新构建，片段行数全部在 500 行预算内。
+## 2026-12-01 · 修正座位：侧栏用量行改到 `sidebar.footer.action`（取代同日的 panellist 决定）
+
+- **决定**：同一需求的座位从 `sidebar.panellist` + `sidebar.panellist.trailing` +
+  `main` 三件套，改成 `sidebar.footer.action` 一处注册。这一行是纯展示的 `<div>`：
+  没有 `onClick`、没有 `href`、`tabIndex` 为空，`role="status"` + `aria-live="polite"`，
+  窄条时 `title` 给完整句子。
+- **理由**：用户明确说「不是 Workspaces 上面，是 Workspaces 区块下面」，并且
+  「这一行不需要可点，只显示当前占用百分比」。`sidebar.panellist` 渲染在
+  Workspaces **上方**，且每行都是可点按钮（点了要 `selectPanel`，还得配同 id 的
+  `main` 面板否则抛错）——两个特征都和要求相反。`sidebar.footer.action` 在
+  `footArea` 里，排在 `sidebar.workspaces` 之后、`sidebar.settings` 之前，是普通
+  容器，天然不可点，正好是"Workspaces 下面的一行简单信息"。
+- **代价**：不再有"点这一行回到设置页"的入口（本来就是用户不要的）；`main` 槽里
+  不再有 `tmpguard` 这个 key；三个注册变成一个，装拆更简单。`sidebar.panellist`
+  与 `.trailing` 的相关代码全部删除。
+- **验证**：`test/sidebar-usage.test.js` 17 例全绿，其中两例专门钉死这次修正——
+  「座位：注册在 `sidebar.footer.action`，不占 Workspaces 上方的面板行」（断言
+  `sidebar.panellist` / `.trailing` / `main` 都**不**出现）与「这一行不可点——没有
+  按钮、没有链接、没有点击处理」。`test/client.test.js` 的静态断言同步反过来。
+  `npm test` 324 项全绿。

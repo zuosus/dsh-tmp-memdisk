@@ -3,10 +3,11 @@
  *
  * 这一行是「{卷名} 已占用 {百分比}」这条需求的唯一载体，所以断言落在行为上，
  * 不用「源码里有这个字符串」代替：
- *   * 文案：挂载中给百分比，未挂载与测量失败各说各的；
+ *   * 座位：注册在 `sidebar.footer.action`（Workspaces 区块之后、Settings 之前），
+ *     不是 Workspaces 上方的 `sidebar.panellist`，也不注册任何可点面板；
+ *   * 文案：挂载中给百分比，未挂载与读取失败各说各的；
  *   * 轮询：挂载立刻拉一次，之后按短间隔拉，页面隐藏时跳过，卸载时清定时器；
- *   * 开关：sidebarUsage 关掉时不注册任何 slot，打开时注册三个（行 / 行尾 / 主面板），
- *     配置推送变化时跟着装拆。
+ *   * 开关：sidebarUsage 关掉时不注册，打开时注册，配置推送变化时跟着装拆。
  *
  * 浏览器半是按构建顺序拼进同一作用域的片段，这里按同一顺序求值，再覆盖
  * copy.js 顶部的 `React` / `h` 句柄，用假实现撑住 hook 与元素树。
@@ -60,7 +61,7 @@ function compile() {
   return new Function(`${source}
 React = arguments[0]
 h = arguments[1]
-return { createSidebarUsage, usageText, SidebarUsageTrailing, SidebarUsageIcon, SIDEBAR_PANEL_ID, USAGE_POLL_MS, ROUTE_USAGE }`)
+return { createSidebarUsage, usageText, SidebarUsageRow, SIDEBAR_ROW_ID, USAGE_POLL_MS, ROUTE_USAGE }`)
 }
 
 /** 收集元素树里的纯文本。 */
@@ -135,8 +136,6 @@ function installGlobals(host, handler) {
   const saved = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch }
   globalThis.window = host.view
   globalThis.document = host.doc
-  // handler 抛错 = 网络层失败（真实 fetch 就是这样 reject 的）；readJson 只容忍
-  // "响应到了但正文不是 JSON"，不容忍请求本身失败。
   globalThis.fetch = async (url) => {
     const payload = await handler(url)
     return { ok: true, status: 200, json: async () => payload }
@@ -166,7 +165,7 @@ async function flush() {
 
 test('轮询：挂载后立刻拉一次，间隔接近实时', async () => {
   const { React, mount } = makeReact()
-  const { SidebarUsageTrailing, USAGE_POLL_MS, ROUTE_USAGE } = compile()(React, node)
+  const { SidebarUsageRow, USAGE_POLL_MS, ROUTE_USAGE } = compile()(React, node)
   const host = fakeHost()
   const calls = []
   const restore = installGlobals(host, async (url) => {
@@ -175,7 +174,7 @@ test('轮询：挂载后立刻拉一次，间隔接近实时', async () => {
   })
   try {
     mount.cursor = 0
-    SidebarUsageTrailing({ wide: true, t })
+    SidebarUsageRow({ wide: true, t })
     assert.ok(USAGE_POLL_MS <= 5000, `轮询间隔应接近实时，实际 ${USAGE_POLL_MS}ms`)
     await runEffects(mount)
     assert.deepEqual(calls, [ROUTE_USAGE], '挂载时应立刻拉一次')
@@ -187,7 +186,7 @@ test('轮询：挂载后立刻拉一次，间隔接近实时', async () => {
 
 test('轮询：定时器到点再拉，隐藏时跳过，回到可见立刻补一次，卸载清干净', async () => {
   const { React, mount } = makeReact()
-  const { SidebarUsageTrailing } = compile()(React, node)
+  const { SidebarUsageRow } = compile()(React, node)
   const host = fakeHost()
   const calls = []
   const restore = installGlobals(host, async (url) => {
@@ -196,7 +195,7 @@ test('轮询：定时器到点再拉，隐藏时跳过，回到可见立刻补�
   })
   try {
     mount.cursor = 0
-    SidebarUsageTrailing({ wide: true, t })
+    SidebarUsageRow({ wide: true, t })
     await runEffects(mount)
     const timer = host.timers[0]
     timer.fn()
@@ -223,17 +222,56 @@ test('轮询：定时器到点再拉，隐藏时跳过，回到可见立刻补�
 
 test('渲染：拿到快照后这一行显示「卷名 已占用 百分比」', async () => {
   const { React, mount } = makeReact()
-  const { SidebarUsageTrailing } = compile()(React, node)
+  const { SidebarUsageRow } = compile()(React, node)
   const host = fakeHost()
   const restore = installGlobals(host, async () => ({ name: 'DSHTmp', mounted: true, pct: 42 }))
   try {
     mount.cursor = 0
-    assert.match(textOf(SidebarUsageTrailing({ wide: true, t })), /读取内存盘用量/)
+    assert.match(textOf(SidebarUsageRow({ wide: true, t })), /读取内存盘用量/)
     await runEffects(mount)
     mount.cursor = 0
-    assert.equal(textOf(SidebarUsageTrailing({ wide: true, t })), 'DSHTmp 已占用 42%')
+    assert.equal(textOf(SidebarUsageRow({ wide: true, t })), 'DSHTmp 已占用 42%')
     mount.cursor = 0
-    assert.equal(textOf(SidebarUsageTrailing({ wide: false, t })), '42%')
+    assert.equal(textOf(SidebarUsageRow({ wide: false, t })), '42%')
+  } finally {
+    restore()
+  }
+})
+
+test('渲染：这一行不可点——没有按钮、没有链接、没有点击处理', async () => {
+  const { React, mount } = makeReact()
+  const { SidebarUsageRow } = compile()(React, node)
+  const host = fakeHost()
+  const restore = installGlobals(host, async () => ({ name: 'DSHTmp', mounted: true, pct: 42 }))
+  try {
+    mount.cursor = 0
+    SidebarUsageRow({ wide: true, t })
+    await runEffects(mount)
+    mount.cursor = 0
+    const tree = SidebarUsageRow({ wide: true, t })
+    assert.equal(tree.tag, 'div', '用普通容器，不是 button')
+    assert.equal(tree.props.onClick, undefined, '不该有点击处理')
+    assert.equal(tree.props.href, undefined, '不该是链接')
+    assert.equal(tree.props.role, 'status', '纯状态文本，不是可交互控件')
+    assert.equal(tree.props.tabIndex, undefined, '不进 tab 序列')
+  } finally {
+    restore()
+  }
+})
+
+test('渲染：窄条悬停能看到完整句子', async () => {
+  const { React, mount } = makeReact()
+  const { SidebarUsageRow } = compile()(React, node)
+  const host = fakeHost()
+  const restore = installGlobals(host, async () => ({ name: 'DSHTmp', mounted: true, pct: 42 }))
+  try {
+    mount.cursor = 0
+    SidebarUsageRow({ wide: false, t })
+    await runEffects(mount)
+    mount.cursor = 0
+    const tree = SidebarUsageRow({ wide: false, t })
+    assert.equal(textOf(tree), '42%', '窄条只显示百分比')
+    assert.equal(tree.props.title, 'DSHTmp 已占用 42%', '悬停给出完整句子')
   } finally {
     restore()
   }
@@ -241,7 +279,7 @@ test('渲染：拿到快照后这一行显示「卷名 已占用 百分比」', 
 
 test('渲染：请求失败时保留上一次的数，不把 0% 写给用户', async () => {
   const { React, mount } = makeReact()
-  const { SidebarUsageTrailing } = compile()(React, node)
+  const { SidebarUsageRow } = compile()(React, node)
   const host = fakeHost()
   let fail = false
   const restore = installGlobals(host, async () => {
@@ -250,26 +288,33 @@ test('渲染：请求失败时保留上一次的数，不把 0% 写给用户', a
   })
   try {
     mount.cursor = 0
-    SidebarUsageTrailing({ wide: true, t })
+    SidebarUsageRow({ wide: true, t })
     await runEffects(mount)
     fail = true
     host.timers[0].fn()
     await flush()
     mount.cursor = 0
-    assert.equal(textOf(SidebarUsageTrailing({ wide: true, t })), 'DSHTmp 已占用 42%', '失败时保留旧值')
+    assert.equal(textOf(SidebarUsageRow({ wide: true, t })), 'DSHTmp 已占用 42%', '失败时保留旧值')
   } finally {
     restore()
   }
 })
 
-test('图标：给的是当前 size 的纯装饰 svg，不吃 aria 名字', () => {
+test('座位：注册在 sidebar.footer.action（Workspaces 下方），不占 Workspaces 上方的面板行', () => {
   const { React } = makeReact()
-  const { SidebarUsageIcon } = compile()(React, node)
-  const tree = SidebarUsageIcon({ size: 16, active: false })
-  assert.equal(tree.tag, 'svg')
-  assert.equal(tree.props.width, 16)
-  assert.equal(tree.props.height, 16)
-  assert.equal(tree.props['aria-hidden'], 'true', '侧栏负责无障碍名字，图标必须装饰化')
+  const { createSidebarUsage, SIDEBAR_ROW_ID } = compile()(React, node)
+  const ctx = fakeCtx()
+  const usage = createSidebarUsage(ctx, { t, form: formWith({ sidebarUsage: true }) })
+  usage.sync({ sidebarUsage: true })
+  const names = ctx.registered.map((entry) => entry.options.name)
+  assert.deepEqual(names, ['sidebar.footer.action'], '只注册底部那一行')
+  assert.equal(ctx.registered[0].options.id, SIDEBAR_ROW_ID)
+  assert.equal(typeof ctx.registered[0].component, 'function')
+  // 关键回归：绝不能回到 Workspaces 上方的面板行
+  assert.ok(!names.includes('sidebar.panellist'), '不该注册面板行（那在 Workspaces 上方）')
+  assert.ok(!names.includes('sidebar.panellist.trailing'), '不该注册行尾内容')
+  assert.ok(!names.includes('main'), '不可点的一行不该有主面板')
+  usage.dispose()
 })
 
 test('开关：关闭时不注册任何 slot', () => {
@@ -282,38 +327,17 @@ test('开关：关闭时不注册任何 slot', () => {
   usage.dispose()
 })
 
-test('开关：打开时注册行 / 行尾 / 主面板三个 slot，id 与 key 指向同一面板', () => {
-  const { React } = makeReact()
-  const { createSidebarUsage, SIDEBAR_PANEL_ID } = compile()(React, node)
-  const ctx = fakeCtx()
-  const usage = createSidebarUsage(ctx, { t, form: formWith({ sidebarUsage: true }) })
-  usage.sync({ sidebarUsage: true })
-  const names = ctx.registered.map((entry) => entry.options.name).sort()
-  assert.deepEqual(names, ['main', 'sidebar.panellist', 'sidebar.panellist.trailing'])
-  const row = ctx.registered.find((entry) => entry.options.name === 'sidebar.panellist')
-  assert.equal(row.options.id, SIDEBAR_PANEL_ID, '列表 id 就是面板 id')
-  const main = ctx.registered.find((entry) => entry.options.name === 'main')
-  assert.equal(main.options.key, SIDEBAR_PANEL_ID, 'main 的 key 必须与列表 id 相同，否则点行会抛')
-  const trailing = ctx.registered.find((entry) => entry.options.name === 'sidebar.panellist.trailing')
-  assert.equal(trailing.options.id, SIDEBAR_PANEL_ID, '行尾内容与面板同 id 才会落在这一行')
-  for (const entry of ctx.registered) {
-    assert.equal(typeof entry.component, 'function', `${entry.options.name} 必须有组件`)
-  }
-  usage.dispose()
-})
-
-test('开关：关掉时把三个注册都撤掉，再打开能装回来', () => {
+test('开关：关掉时撤掉注册，再打开能装回来', () => {
   const { React } = makeReact()
   const { createSidebarUsage } = compile()(React, node)
   const ctx = fakeCtx()
   const usage = createSidebarUsage(ctx, { t, form: formWith({ sidebarUsage: true }) })
   usage.sync({ sidebarUsage: true })
-  assert.equal(ctx.registered.length, 3)
+  assert.equal(ctx.registered.length, 1)
   usage.sync({ sidebarUsage: false })
   assert.equal(ctx.registered.length, 0, '关掉时应撤掉注册')
-  assert.equal(ctx.disposed.length, 3)
   usage.sync({ sidebarUsage: true })
-  assert.equal(ctx.registered.length, 3, '再打开应重新注册')
+  assert.equal(ctx.registered.length, 1, '再打开应重新注册')
   usage.dispose()
   assert.equal(ctx.registered.length, 0)
 })
@@ -326,7 +350,7 @@ test('开关：重复 sync 同一状态不会重复注册', () => {
   usage.sync({ sidebarUsage: true })
   usage.sync({ sidebarUsage: true })
   usage.sync({ sidebarUsage: true })
-  assert.equal(ctx.registered.length, 3, '同一状态重复 sync 不该反复装拆')
+  assert.equal(ctx.registered.length, 1, '同一状态重复 sync 不该反复装拆')
   usage.dispose()
 })
 
@@ -336,7 +360,7 @@ test('开关：配置里没有这个字段时按默认打开处理', () => {
   const ctx = fakeCtx()
   const usage = createSidebarUsage(ctx, { t, form: formWith({}) })
   usage.sync({})
-  assert.equal(ctx.registered.length, 3)
+  assert.equal(ctx.registered.length, 1)
   usage.dispose()
 })
 
@@ -347,11 +371,11 @@ test('配置订阅：表单推送新值后自动装拆', () => {
   const form = formWith({ sidebarUsage: true })
   const usage = createSidebarUsage(ctx, { t, form })
   usage.start()
-  assert.equal(ctx.registered.length, 3, 'start 应按当前配置装上')
+  assert.equal(ctx.registered.length, 1, 'start 应按当前配置装上')
   form.push({ sidebarUsage: false })
   assert.equal(ctx.registered.length, 0, '表单推送关闭后应撤掉')
   form.push({ sidebarUsage: true })
-  assert.equal(ctx.registered.length, 3, '表单推送打开后应装回')
+  assert.equal(ctx.registered.length, 1, '表单推送打开后应装回')
   usage.dispose()
   assert.equal(ctx.registered.length, 0)
 })
@@ -359,15 +383,12 @@ test('配置订阅：表单推送新值后自动装拆', () => {
 /** 记录注册与注销的假 ctx。 */
 function fakeCtx() {
   const registered = []
-  const disposed = []
   return {
     registered,
-    disposed,
     slots: {
       inject(name, callback) {
         const dispose = callback()
         return () => {
-          disposed.push(name)
           if (typeof dispose === 'function') dispose()
         }
       },

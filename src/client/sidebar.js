@@ -1,24 +1,19 @@
 // ---- 侧栏用量行 ----
 /**
- * 侧栏最下方那一行「{卷名} 已占用 {百分比}」。
+ * 侧栏那一行「{卷名} 已占用 {百分比}」。
  *
- * 落在哪：`sidebar.panellist` 是侧栏导航里的面板行列表，"更多（More）"紧跟在
- * 这些行之后。所以注册一行面板 = 正好在 More 上方。为它再注册同一 id 的
- * `sidebar.panellist.trailing`：那个位置是行尾的非交互内联内容，正好放实时
- * 百分比，且它自己重渲染不会带动整行。
+ * 落在哪：`sidebar.footer.action` 是侧栏底部 Settings 上方的一行区域——它排在
+ * Workspaces 区块之后、Settings 之前，正是用户说的"Workspaces 下面"。这个槽位
+ * 是 list + 普通容器（不是按钮），所以这一行天然不可点击，只用来显示一句话，
+ * 不会多出一个能选中的面板。
  *
- * 为什么不用 `sidebar.workspaces` / `sidebar.footer.action`：前者被工作区浏览器
- * 占着，后者在 Settings 下方（More 之后），都不是"More 上面"这个位置。
- *
- * 为什么还要注册 `main`：面板行是可点的按钮，点它会 selectPanel(id)，而
- * 布局对没有 main 注册的 id 会直接抛错。所以同一 id 必须有一个主面板；这里
- * 直接复用配置卡片（就是配置页那张），点一下就到达设置与运行状态。
+ * 为什么不用 `sidebar.panellist`：那是 Workspaces 上方的面板行列表，而且每行都是
+ * 可点按钮（点了要 selectPanel，还得配 main 面板）。用户明确要"Workspaces 下面
+ * 的一行简单信息"，所以那个座位从开始就选错了。
  */
 
-/** 面板 id：侧栏行、行尾内容、主面板三处共用的键。 */
-const SIDEBAR_PANEL_ID = 'tmpguard'
-/** 面板行的排序值：给得足够大，保证排在其它插件行之后、More 之前。 */
-const SIDEBAR_PANEL_ORDER = 900
+/** 这一行在 footer 列表里的 id。 */
+const SIDEBAR_ROW_ID = 'tmpguard'
 /**
  * 侧栏轮询间隔。
  *
@@ -109,47 +104,26 @@ function useUsageSnapshot() {
   return state
 }
 
-/** 行首图标：一块填充着当前水位的圆角方块，纯装饰（侧栏自己给无障碍名字）。 */
-function SidebarUsageIcon(props) {
-  const size = Number.isFinite(Number(props.size)) ? Number(props.size) : 16
-  return h('svg', {
-    width: size,
-    height: size,
-    viewBox: '0 0 16 16',
-    fill: 'none',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  }, [
-    h('rect', {
-      key: 'box',
-      x: 1.75,
-      y: 1.75,
-      width: 12.5,
-      height: 12.5,
-      rx: 3.25,
-      stroke: 'currentColor',
-      strokeWidth: 1.5,
-      opacity: 0.55,
-    }),
-    h('rect', { key: 'fill', x: 4.5, y: 4.5, width: 7, height: 7, rx: 1.75, fill: 'currentColor' }),
-  ])
-}
-
-/** 行尾的实时百分比（展开时含卷名）。 */
-function SidebarUsageTrailing(props) {
+/**
+ * 侧栏底部那一行。
+ *
+ * 纯展示：一个 div 包一段文本，没有按钮、没有 href、没有点击处理。`title` 属性
+ * 让窄条（只显示百分比）也能悬停看到完整句子。
+ */
+function SidebarUsageRow(props) {
   const state = useUsageSnapshot()
   const wide = props.wide !== false
   const text = usageText(props.t, state.data, wide)
-  const alert = state.status === 'unavailable'
-  return h('span', {
-    className: 'dstg-side-usage',
-    'data-state': alert ? 'error' : state.data !== null && state.data.mounted === true ? 'ok' : 'idle',
+  const tone = state.status === 'unavailable'
+    ? 'error'
+    : state.data !== null && state.data.mounted === true ? 'ok' : 'idle'
+  return h('div', {
+    className: wide ? 'dstg-side-usage' : 'dstg-side-usage dstg-side-usage-rail',
+    'data-state': tone,
+    title: usageText(props.t, state.data, true),
+    role: 'status',
+    'aria-live': 'polite',
   }, text)
-}
-
-/** 点这一行打开的主面板：直接复用配置卡片。 */
-function SidebarUsagePage(props) {
-  return h(ConfigCard, { t: props.t, form: props.form })
 }
 
 /**
@@ -157,59 +131,40 @@ function SidebarUsagePage(props) {
  *
  * `sidebarUsage` 是配置页上的开关，改完要立刻生效，不需要重载插件。slot 注册
  * 本身是 effect，不能中途"改参数"，所以这里自己做装拆：状态没变就不动，
- * 变了就整组撤掉再装。
+ * 变了就撤掉再装。
  *
  * @param {object} ctx 插件上下文（用 ctx.slots）
- * @param {{ t: Function, form: () => object | undefined }} options
+ * @param {{ t: Function, form: Function | object }} options
  */
 function createSidebarUsage(ctx, { t, form }) {
   /** form 既可能是取句柄的函数（bundle 配置页没有 props.form），也可能是句柄本身。 */
   const handle = () => (typeof form === 'function' ? form() : form)
-  /** 当前是否装着，以及装的是哪一份（避免重复装拆）。 */
+  /** 当前是否装着（避免重复装拆）。 */
   let mounted = null
   const unmount = () => {
     if (mounted === null) return
-    const disposers = mounted
+    const dispose = mounted
     mounted = null
-    for (const dispose of disposers.reverse()) {
-      try {
-        dispose()
-      } catch {
-        /* 单条撤不掉不该拦住其余 */
-      }
+    try {
+      dispose()
+    } catch {
+      /* 撤不掉不该把异常抛回 effect */
     }
   }
   const mount = () => {
     unmount()
-    // 组件经包装再注册：slot props 里没有本插件的 t，而文案与主面板的 form
-    // 都在这里闭包好了，组件自身不必再猜。
-    const page = (props) => h(SidebarUsagePage, { t: typeof props.t === 'function' ? props.t : t, form: handle() })
-    const trailing = (props) => h(SidebarUsageTrailing, { ...props, t })
-    mounted = [
-      ctx.slots.inject('main', () => ctx.slots.register({
-        name: 'main',
-        key: SIDEBAR_PANEL_ID,
-        locale: NS,
-      }, page)),
-      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-        name: 'sidebar.panellist',
-        id: SIDEBAR_PANEL_ID,
-        order: SIDEBAR_PANEL_ORDER,
-        locale: NS,
-        label: () => t('sidebar.panel.label'),
-      }, SidebarUsageIcon)),
-      ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
-        name: 'sidebar.panellist.trailing',
-        id: SIDEBAR_PANEL_ID,
-        locale: NS,
-      }, trailing)),
-    ]
+    // 组件经包装再注册：slot props 里没有本插件的 t，在这里闭包好再传进去。
+    const row = (props) => h(SidebarUsageRow, { ...props, t })
+    mounted = ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+      name: 'sidebar.footer.action',
+      id: SIDEBAR_ROW_ID,
+      locale: NS,
+    }, row))
   }
   /** 按一份配置快照对齐装拆。缺字段按默认（打开）处理。 */
   const sync = (value) => {
     const source = asObject(value) ?? {}
-    const enabled = unwrap(source.sidebarUsage) !== false
-    if (!enabled) {
+    if (unwrap(source.sidebarUsage) === false) {
       unmount()
       return
     }
@@ -237,9 +192,5 @@ function createSidebarUsage(ctx, { t, form }) {
     }
     return () => {}
   }
-  return {
-    sync,
-    start,
-    dispose: unmount,
-  }
+  return { sync, start, dispose: unmount }
 }

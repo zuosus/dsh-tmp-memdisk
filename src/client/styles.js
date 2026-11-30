@@ -43,6 +43,10 @@ const CSS = [
   '.dstg-badge{font-size:11px;line-height:1.4;padding:1px 6px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));color:var(--dsw-alias-label-caption,#8a8a8a)}',
   '.dstg-badge[data-kind="active"]{color:var(--dsw-alias-brand-primary,#4c8dff);border-color:var(--dsw-alias-brand-primary,#4c8dff)}',
   '.dstg-badge[data-kind="prefix"]{color:var(--dsw-alias-state-warn-primary,#e67700);border-color:var(--dsw-alias-state-warn-primary,#e67700)}',
-  '.dstg-side-usage{font-variant-numeric:tabular-nums;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}',
+  // 侧栏底部那一行：纯展示，不参与点击；宽度跟着侧栏走，超长省略。
+  '.dstg-side-usage{display:block;padding:0 12px 6px;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-caption,#8a8a8a);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '.dstg-side-usage[data-state="ok"]{color:var(--dsw-alias-label-secondary,#5f5f5f)}',
   '.dstg-side-usage[data-state="error"]{color:var(--dsw-alias-state-warn-primary,#e67700)}',
+  // 折叠成窄条时只放百分比，居中、去掉左右内边距。
+  '.dstg-side-usage-rail{padding:0 0 6px;text-align:center}',
 ].join('')

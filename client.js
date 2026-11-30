@@ -134,7 +134,7 @@ const EN = {
   'memdisk.adopted': 'Reconnected to {name} at {mount} (configured {configured} was not mounted).',
   'memdisk.nameRule': 'Name must start with DSHTmp.',
   'switch.sidebar.title': 'Usage line in the sidebar',
-  'switch.sidebar.hint': 'Adds one line at the bottom of the left sidebar, just above More: the RAM disk name and how full it is, refreshed every couple of seconds. Turn it off to remove the line; the row is also the way back to this settings page.',
+  'switch.sidebar.hint': 'Shows one line under Workspaces in the left sidebar: the RAM disk name and how full it is, refreshed every couple of seconds. It is display only — turn it off to remove the line.',
   'sidebar.panel.label': 'RAM disk usage',
   'sidebar.panel.fallback': 'RAM disk',
   'sidebar.usage.used': '{name} used {pct}%',
@@ -230,7 +230,7 @@ const ZH = {
   'memdisk.adopted': '已接回 {name}（{mount}）：配置的 {configured} 当时未挂载。',
   'memdisk.nameRule': '卷名必须以 DSHTmp 开头。',
   'switch.sidebar.title': '侧栏用量行',
-  'switch.sidebar.hint': '在左侧栏最下方、More 上方加一行：显示内存盘名字与已占用百分比，每两秒刷新一次。关掉即移除这一行；这一行同时也是回到本设置页的入口。',
+  'switch.sidebar.hint': '在左侧栏 Workspaces 区块下面加一行：显示内存盘名字与已占用百分比，每两秒刷新一次。这一行只显示信息、不能点击；关掉即移除。',
   'sidebar.panel.label': '内存盘用量',
   'sidebar.panel.fallback': '内存盘',
   'sidebar.usage.used': '{name} 已占用 {pct}%',
@@ -715,8 +715,12 @@ const CSS = [
   '.dstg-badge{font-size:11px;line-height:1.4;padding:1px 6px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));color:var(--dsw-alias-label-caption,#8a8a8a)}',
   '.dstg-badge[data-kind="active"]{color:var(--dsw-alias-brand-primary,#4c8dff);border-color:var(--dsw-alias-brand-primary,#4c8dff)}',
   '.dstg-badge[data-kind="prefix"]{color:var(--dsw-alias-state-warn-primary,#e67700);border-color:var(--dsw-alias-state-warn-primary,#e67700)}',
-  '.dstg-side-usage{font-variant-numeric:tabular-nums;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}',
+  // 侧栏底部那一行：纯展示，不参与点击；宽度跟着侧栏走，超长省略。
+  '.dstg-side-usage{display:block;padding:0 12px 6px;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-caption,#8a8a8a);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '.dstg-side-usage[data-state="ok"]{color:var(--dsw-alias-label-secondary,#5f5f5f)}',
   '.dstg-side-usage[data-state="error"]{color:var(--dsw-alias-state-warn-primary,#e67700)}',
+  // 折叠成窄条时只放百分比，居中、去掉左右内边距。
+  '.dstg-side-usage-rail{padding:0 0 6px;text-align:center}',
 ].join('')
 
 // ==== src/client/hooks.js ====
@@ -1395,25 +1399,20 @@ function ConfigCard(props) {
 // ==== src/client/sidebar.js ====
 // ---- 侧栏用量行 ----
 /**
- * 侧栏最下方那一行「{卷名} 已占用 {百分比}」。
+ * 侧栏那一行「{卷名} 已占用 {百分比}」。
  *
- * 落在哪：`sidebar.panellist` 是侧栏导航里的面板行列表，"更多（More）"紧跟在
- * 这些行之后。所以注册一行面板 = 正好在 More 上方。为它再注册同一 id 的
- * `sidebar.panellist.trailing`：那个位置是行尾的非交互内联内容，正好放实时
- * 百分比，且它自己重渲染不会带动整行。
+ * 落在哪：`sidebar.footer.action` 是侧栏底部 Settings 上方的一行区域——它排在
+ * Workspaces 区块之后、Settings 之前，正是用户说的"Workspaces 下面"。这个槽位
+ * 是 list + 普通容器（不是按钮），所以这一行天然不可点击，只用来显示一句话，
+ * 不会多出一个能选中的面板。
  *
- * 为什么不用 `sidebar.workspaces` / `sidebar.footer.action`：前者被工作区浏览器
- * 占着，后者在 Settings 下方（More 之后），都不是"More 上面"这个位置。
- *
- * 为什么还要注册 `main`：面板行是可点的按钮，点它会 selectPanel(id)，而
- * 布局对没有 main 注册的 id 会直接抛错。所以同一 id 必须有一个主面板；这里
- * 直接复用配置卡片（就是配置页那张），点一下就到达设置与运行状态。
+ * 为什么不用 `sidebar.panellist`：那是 Workspaces 上方的面板行列表，而且每行都是
+ * 可点按钮（点了要 selectPanel，还得配 main 面板）。用户明确要"Workspaces 下面
+ * 的一行简单信息"，所以那个座位从开始就选错了。
  */
 
-/** 面板 id：侧栏行、行尾内容、主面板三处共用的键。 */
-const SIDEBAR_PANEL_ID = 'tmpguard'
-/** 面板行的排序值：给得足够大，保证排在其它插件行之后、More 之前。 */
-const SIDEBAR_PANEL_ORDER = 900
+/** 这一行在 footer 列表里的 id。 */
+const SIDEBAR_ROW_ID = 'tmpguard'
 /**
  * 侧栏轮询间隔。
  *
@@ -1504,47 +1503,26 @@ function useUsageSnapshot() {
   return state
 }
 
-/** 行首图标：一块填充着当前水位的圆角方块，纯装饰（侧栏自己给无障碍名字）。 */
-function SidebarUsageIcon(props) {
-  const size = Number.isFinite(Number(props.size)) ? Number(props.size) : 16
-  return h('svg', {
-    width: size,
-    height: size,
-    viewBox: '0 0 16 16',
-    fill: 'none',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  }, [
-    h('rect', {
-      key: 'box',
-      x: 1.75,
-      y: 1.75,
-      width: 12.5,
-      height: 12.5,
-      rx: 3.25,
-      stroke: 'currentColor',
-      strokeWidth: 1.5,
-      opacity: 0.55,
-    }),
-    h('rect', { key: 'fill', x: 4.5, y: 4.5, width: 7, height: 7, rx: 1.75, fill: 'currentColor' }),
-  ])
-}
-
-/** 行尾的实时百分比（展开时含卷名）。 */
-function SidebarUsageTrailing(props) {
+/**
+ * 侧栏底部那一行。
+ *
+ * 纯展示：一个 div 包一段文本，没有按钮、没有 href、没有点击处理。`title` 属性
+ * 让窄条（只显示百分比）也能悬停看到完整句子。
+ */
+function SidebarUsageRow(props) {
   const state = useUsageSnapshot()
   const wide = props.wide !== false
   const text = usageText(props.t, state.data, wide)
-  const alert = state.status === 'unavailable'
-  return h('span', {
-    className: 'dstg-side-usage',
-    'data-state': alert ? 'error' : state.data !== null && state.data.mounted === true ? 'ok' : 'idle',
+  const tone = state.status === 'unavailable'
+    ? 'error'
+    : state.data !== null && state.data.mounted === true ? 'ok' : 'idle'
+  return h('div', {
+    className: wide ? 'dstg-side-usage' : 'dstg-side-usage dstg-side-usage-rail',
+    'data-state': tone,
+    title: usageText(props.t, state.data, true),
+    role: 'status',
+    'aria-live': 'polite',
   }, text)
-}
-
-/** 点这一行打开的主面板：直接复用配置卡片。 */
-function SidebarUsagePage(props) {
-  return h(ConfigCard, { t: props.t, form: props.form })
 }
 
 /**
@@ -1552,59 +1530,40 @@ function SidebarUsagePage(props) {
  *
  * `sidebarUsage` 是配置页上的开关，改完要立刻生效，不需要重载插件。slot 注册
  * 本身是 effect，不能中途"改参数"，所以这里自己做装拆：状态没变就不动，
- * 变了就整组撤掉再装。
+ * 变了就撤掉再装。
  *
  * @param {object} ctx 插件上下文（用 ctx.slots）
- * @param {{ t: Function, form: () => object | undefined }} options
+ * @param {{ t: Function, form: Function | object }} options
  */
 function createSidebarUsage(ctx, { t, form }) {
   /** form 既可能是取句柄的函数（bundle 配置页没有 props.form），也可能是句柄本身。 */
   const handle = () => (typeof form === 'function' ? form() : form)
-  /** 当前是否装着，以及装的是哪一份（避免重复装拆）。 */
+  /** 当前是否装着（避免重复装拆）。 */
   let mounted = null
   const unmount = () => {
     if (mounted === null) return
-    const disposers = mounted
+    const dispose = mounted
     mounted = null
-    for (const dispose of disposers.reverse()) {
-      try {
-        dispose()
-      } catch {
-        /* 单条撤不掉不该拦住其余 */
-      }
+    try {
+      dispose()
+    } catch {
+      /* 撤不掉不该把异常抛回 effect */
     }
   }
   const mount = () => {
     unmount()
-    // 组件经包装再注册：slot props 里没有本插件的 t，而文案与主面板的 form
-    // 都在这里闭包好了，组件自身不必再猜。
-    const page = (props) => h(SidebarUsagePage, { t: typeof props.t === 'function' ? props.t : t, form: handle() })
-    const trailing = (props) => h(SidebarUsageTrailing, { ...props, t })
-    mounted = [
-      ctx.slots.inject('main', () => ctx.slots.register({
-        name: 'main',
-        key: SIDEBAR_PANEL_ID,
-        locale: NS,
-      }, page)),
-      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-        name: 'sidebar.panellist',
-        id: SIDEBAR_PANEL_ID,
-        order: SIDEBAR_PANEL_ORDER,
-        locale: NS,
-        label: () => t('sidebar.panel.label'),
-      }, SidebarUsageIcon)),
-      ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
-        name: 'sidebar.panellist.trailing',
-        id: SIDEBAR_PANEL_ID,
-        locale: NS,
-      }, trailing)),
-    ]
+    // 组件经包装再注册：slot props 里没有本插件的 t，在这里闭包好再传进去。
+    const row = (props) => h(SidebarUsageRow, { ...props, t })
+    mounted = ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+      name: 'sidebar.footer.action',
+      id: SIDEBAR_ROW_ID,
+      locale: NS,
+    }, row))
   }
   /** 按一份配置快照对齐装拆。缺字段按默认（打开）处理。 */
   const sync = (value) => {
     const source = asObject(value) ?? {}
-    const enabled = unwrap(source.sidebarUsage) !== false
-    if (!enabled) {
+    if (unwrap(source.sidebarUsage) === false) {
       unmount()
       return
     }
@@ -1632,11 +1591,7 @@ function createSidebarUsage(ctx, { t, form }) {
     }
     return () => {}
   }
-  return {
-    sync,
-    start,
-    dispose: unmount,
-  }
+  return { sync, start, dispose: unmount }
 }
 
 // ==== src/client/main.js ====

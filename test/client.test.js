@@ -152,11 +152,13 @@ test('node --check 语法检查通过', () => {
   assert.equal(result.status, 0, String(result.stderr))
 })
 
-test('侧栏那一行：注册到 sidebar.panellist（More 上方），并带 2 秒轮询', () => {
-  assert.ok(source.includes('SIDEBAR_PANEL_ID'), '缺侧栏面板 id 常量')
-  assert.ok(source.includes("'sidebar.panellist'"), '缺侧栏面板行注册')
-  assert.ok(source.includes("'sidebar.panellist.trailing'"), '缺行尾百分比注册')
-  assert.ok(source.includes("'sidebar.footer.action'") === false, '脚注区在 Settings 下方，不是 More 上方')
+test('侧栏那一行：注册到 sidebar.footer.action（Workspaces 下方），并带 2 秒轮询', () => {
+  assert.ok(source.includes('SIDEBAR_ROW_ID'), '缺侧栏行 id 常量')
+  assert.ok(source.includes("'sidebar.footer.action'"), '缺底部那一行的注册')
+  // 回归：这一行在 Workspaces 区块之后、Settings 之前；不是 Workspaces 上方的面板行，
+  // 也不是可点按钮（用户要的是一行纯展示信息）。
+  assert.ok(source.includes("'sidebar.panellist'") === false, '不该注册面板行（那在 Workspaces 上方）')
+  assert.ok(source.includes("'sidebar.panellist.trailing'") === false, '不该注册行尾内容')
   assert.match(source, /USAGE_POLL_MS\s*=\s*\d+/, '轮询间隔必须是常量，便于断言')
   assert.match(source, /createSidebarUsage\(ctx/, '侧栏行须由 ctx.effect 管装拆')
   for (const key of ['sidebar.usage.used', 'sidebar.usage.unmounted', 'sidebar.usage.unknown', 'sidebar.usage.loading', 'switch.sidebar.title']) {
