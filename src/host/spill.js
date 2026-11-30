@@ -13,10 +13,18 @@
  */
 
 import { execFile } from 'node:child_process'
-import { lstat, mkdir, readdir, rename, rm, rmdir } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { isProtectedEntry } from './contract.js'
+import {
+  DEFAULT_REAP_AGE_MINUTES,
+  DEFAULT_SPILL_MAX_MB,
+  DEFAULT_SPILL_TTL_DAYS,
+  planReap,
+  planSpillPrune,
+  staleEntries,
+} from './reclaim.js'
 import { measureMb, readSpillStats, readVolumeUsage } from './usage.js'
 
 /** 单个条目的搬运上限：跨文件系统是"复制+删除"，大目录可能要几十秒。 */
@@ -241,4 +249,196 @@ export async function executeSpillDeletions({ spillRoot, names } = {}) {
     failed,
     prunedBuckets,
   }
+}
+
+/**
+ * 只搬「已经陈旧」的条目：排水不再整盘搬走。
+ *
+ * 与 spillVolume 的区别只有一条，但它是决定性的：spillVolume 不看年龄，会把
+ * 正在跑的构建/测试的目录一起搬走，之后那些进程每次 `open()` 都是 ENOENT
+ * （2026-12-01 实测 94 次写里 60 次失败）。这里把「新鲜」当成不可侵犯的边界。
+ *
+ * 年龄怎么算：先看一级条目自身的 mtime（一次 stat，便宜）；只有当它已经过线时，
+ * 才往下看一层子项的最新 mtime——正在写的大目录顶层 mtime 未必更新，但里面的
+ * 文件一定是新的。深扫有上限（DEEP_SCAN_LIMIT），扫不完就按「新鲜」处理：
+ * 宁可这一轮少搬，也不能搬错。
+ *
+ * @param {{ mount?: string, spillRoot?: string, ageMinutes?: number, minCount?: number,
+ *   reason?: string }} [options]
+ * @returns {Promise<{ moved: number, spilledMb: number, dest: string, selected: string[],
+ *   staleCount: number }>}
+ */
+export async function spillStale({ mount, spillRoot, ageMinutes = DEFAULT_REAP_AGE_MINUTES, minCount = 1, reason = 'reap' } = {}) {
+  const nothing = { moved: 0, spilledMb: 0, dest: '', selected: [], staleCount: 0 }
+  if (typeof mount !== 'string' || mount === '') return nothing
+  if (typeof spillRoot !== 'string' || spillRoot === '') return nothing
+
+  const usage = await readVolumeUsage(mount)
+  if (!usage.mounted) return nothing
+
+  const entries = await describeEntries(mount, ageMinutes)
+  const stale = staleEntries(entries, { ageMinutes })
+  const plan = planReap({ stale, minCount })
+  if (plan.action !== 'reap') return { ...nothing, staleCount: stale.length }
+
+  const dest = join(spillRoot, `${stamp()}-${safeReason(reason)}`)
+  try {
+    await mkdir(dest, { recursive: true })
+  } catch {
+    return { ...nothing, staleCount: stale.length }
+  }
+
+  let moved = 0
+  for (const name of plan.names) {
+    if (isProtectedEntry(name)) continue
+    if (await moveEntry(join(mount, name), join(dest, name))) moved += 1
+  }
+  if (moved === 0) {
+    await rm(dest, { recursive: true, force: true }).catch(() => {})
+    return { ...nothing, staleCount: stale.length }
+  }
+  return {
+    moved,
+    spilledMb: await measureMb(dest),
+    dest,
+    selected: plan.names,
+    staleCount: stale.length,
+  }
+}
+
+/** 深扫上限：超过这个数量就不再往下看，按「新鲜」保守处理。 */
+const DEEP_SCAN_LIMIT = 5000
+
+/**
+ * 描述一级条目及其年龄（分钟）。
+ *
+ * 顶层 mtime 已过线的条目才做一层子扫描：把「里面刚被写过」的目录从候选里
+ * 排除掉。这一步是为了让「跑了一小时的测试中途输出一个新文件」不会被误搬。
+ *
+ * @param {string} mount
+ * @param {number} ageMinutes 判定陈旧的门槛，用来决定要不要深扫
+ * @returns {Promise<Array<{name: string, ageMinutes: number, mb: number}>>}
+ */
+async function describeEntries(mount, ageMinutes) {
+  let dirents
+  try {
+    dirents = await readdir(mount, { withFileTypes: true })
+  } catch {
+    return []
+  }
+
+  const now = Date.now()
+  const out = []
+  let scanned = 0
+  for (const dirent of dirents) {
+    const name = dirent.name
+    if (isProtectedEntry(name)) continue
+    const path = join(mount, name)
+    let topAge = 0
+    try {
+      topAge = Math.max(0, Math.round((now - (await stat(path)).mtimeMs) / 60_000))
+    } catch {
+      continue
+    }
+    let age = topAge
+    if (topAge >= ageMinutes && dirent.isDirectory()) {
+      age = Math.min(age, await newestChildAge(path, now, ageMinutes, () => {
+        scanned += 1
+        return scanned <= DEEP_SCAN_LIMIT
+      }))
+    }
+    out.push({ name, ageMinutes: age, mb: 0 })
+  }
+  return out
+}
+
+/**
+ * 一层子项里最新的年龄（分钟）；扫不到或超出预算时返回 ageMinutes（=不算陈旧）。
+ * @param {string} dir
+ * @param {number} now
+ * @param {number} ageMinutes
+ * @param {() => boolean} budget
+ * @returns {Promise<number>}
+ */
+async function newestChildAge(dir, now, ageMinutes, budget) {
+  let newest = ageMinutes
+  let children
+  try {
+    children = await readdir(dir, { withFileTypes: true })
+  } catch {
+    return newest
+  }
+  for (const child of children) {
+    if (!budget()) return 0
+    try {
+      const info = await stat(join(dir, child.name))
+      const age = Math.max(0, Math.round((now - info.mtimeMs) / 60_000))
+      if (age < newest) newest = age
+      if (newest === 0) return 0
+    } catch {
+      /* 读不到的子项不参与判断 */
+    }
+  }
+  return newest
+}
+
+/**
+ * 溢出目录清理：按保质期 + 总量上限删掉最旧的桶。
+ *
+ * 桶名是 `<YYYYMMDD-HHMMSS>-<原因>`，时间戳直接从名字解析（比 mtime 可靠：
+ * 搬过来之后 mtime 会被 mv 保留成原文件的）。解析不出来就退回 mtime。
+ * 桶数量超过上限时不再逐个 `du`，只按保质期删——一个 tick 不能变成 I/O 风暴。
+ *
+ * @param {{ spillRoot?: string, maxMb?: number, ttlDays?: number }} [options]
+ * @returns {Promise<{ removed: number, freedMb: number, reason: string }>}
+ */
+export async function pruneSpill({ spillRoot, maxMb = DEFAULT_SPILL_MAX_MB, ttlDays = DEFAULT_SPILL_TTL_DAYS } = {}) {
+  const nothing = { removed: 0, freedMb: 0, reason: 'none' }
+  if (typeof spillRoot !== 'string' || spillRoot === '') return nothing
+
+  let dirents
+  try {
+    dirents = await readdir(spillRoot, { withFileTypes: true })
+  } catch {
+    return nothing
+  }
+  const buckets = dirents.filter((dirent) => dirent.isDirectory() && !dirent.name.startsWith('.'))
+  if (buckets.length === 0) return nothing
+
+  const measure = buckets.length <= 200
+  const now = Date.now()
+  const described = []
+  for (const dirent of buckets) {
+    const path = join(spillRoot, dirent.name)
+    let created = 0
+    const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(dirent.name)
+    if (match !== null) {
+      created = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]))
+    }
+    if (created === 0) {
+      try {
+        created = (await stat(path)).mtimeMs
+      } catch {
+        created = now
+      }
+    }
+    const ttlDays = Math.max(0, (now - created) / 86_400_000)
+    const mb = measure ? await measureMb(path) : 0
+    described.push({ name: dirent.name, mb, ttlDays: Math.round(ttlDays * 10) / 10 })
+  }
+
+  const plan = planSpillPrune({ spill: described, maxMb, ttlDays })
+  if (plan.action !== 'prune') return nothing
+
+  let removed = 0
+  for (const name of plan.remove) {
+    if (name.includes('/') || name.includes('\\') || name.startsWith('.')) continue
+    try {
+      await rm(join(spillRoot, name), { recursive: true, force: true })
+      removed += 1
+    } catch {
+      /* 删不掉就下次再删 */
+    }
+  }
+  return { removed, freedMb: plan.freedMb, reason: plan.reason }
 }

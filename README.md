@@ -39,6 +39,28 @@ writes ──▶ RAM disk ──▶ drained to disk when nearly full
 Redirect handles the vast majority of writes, reap catches the stragglers, and
 supervision keeps the RAM disk from ever filling up.
 
+### Reclaim rules: by age, never by "is anyone writing"
+
+Entries on the RAM disk live or die by **age** alone. That rule comes out of two
+2026-12-01 experiments (see DECISIONS):
+
+| Entry state | Action | Why |
+| --- | --- | --- |
+| Untouched for `reapAgeMinutes` (default 10) and no fresh child file | May be moved out | This is what a finished test run leaves behind |
+| Written recently (including child files) | **Never moved** | A running build/test owns that directory; moving it makes it fail with `ENOENT` |
+| Over the watermark but nothing is stale | Do nothing, report `no-stale` | When everything is fresh, the only correct action is to leave it alone |
+
+Draining no longer waits for "idle": above the watermark it moves stale entries
+only, and stops at `LOW_PCT` (default 40%). Leftovers are also **reaped
+routinely** (a batch once 100 stale entries pile up, independent of the
+watermark), otherwise they never get drained at 20% usage. Whatever is moved
+lands in the spill directory, which now has its own GC: 7-day retention and a
+2048MB cap, oldest first.
+
+> The guard script now lives in the repo as `daemon/tmpguard.sh` (since
+> 2026-12-01; before that it only existed under
+> `$DSH_HOME/plugins/dsh-tmp-memdisk/daemon/`, where changes were never reviewed).
+
 ## 3. Supported platforms
 
 The plugin detects the runtime environment and picks the right RAM-disk tool

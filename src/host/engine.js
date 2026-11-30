@@ -16,7 +16,7 @@ import { AI_TIMEOUT_MS, ENTRY_LIMIT } from './contract.js'
 import { parseModelChoice } from './config.js'
 import { decideAction } from './policy.js'
 import { countReports, listVolumeEntries, readSpillStats, readVolumeUsage } from './usage.js'
-import { spillVolume } from './spill.js'
+import { spillStale, spillVolume } from './spill.js'
 import { cleanupSpilledWithAi as runSpillAiCleanup } from './spill-ai.js'
 import { executeDeletions, requestCleanupPlan } from './ai.js'
 import { notifyUser } from './notify.js'
@@ -99,11 +99,20 @@ export function createEngine({ ctx, getConfig, dirs, note, ensureVolume, getMoun
   }
 
   async function runSpill(cfg, reason, usage, extra = {}) {
-    const spilled = await spillVolume({ mount: cfg.mount, spillRoot: dirs.spillRoot, reason })
+    // 只搬陈旧条目：整盘搬走会打断正在跑的构建/测试（见 LESSONS 2026-12-01）。
+    const spilled = await spillStale({
+      mount: cfg.mount,
+      spillRoot: dirs.spillRoot,
+      ageMinutes: cfg.reapAgeMinutes,
+      minCount: 1,
+      reason,
+    })
     const result = {
       at: new Date().toISOString(),
-      action: 'spill',
-      reason,
+      action: spilled.moved > 0 ? 'spill' : 'none',
+      // 越线却一个陈旧条目都没有：这是「全都是新鲜写入，可能正在构建」，
+      // 必须单独给一个理由码，否则用户只会看到「什么都没发生」。
+      reason: spilled.moved > 0 ? reason : 'no-stale',
       pct: usage.pct,
       freedMb: Math.max(0, Math.round(spilled.spilledMb || 0)),
       deleted: 0,
@@ -111,11 +120,13 @@ export function createEngine({ ctx, getConfig, dirs, note, ensureVolume, getMoun
       error: null,
       ...extra,
     }
-    note('cleanup-spill', { ...result, moved: spilled.moved })
+    note('cleanup-spill', { ...result, moved: spilled.moved, staleCount: spilled.staleCount })
     if (cfg.notifyOnCleanup) {
       await notifyUser({
-        title: '临时目录守卫：已保存到硬盘',
-        message: `内存盘已用 ${usage.pct}%：${result.freedMb}MB 已从内存盘转存到硬盘`,
+        title: result.action === 'spill' ? '临时目录守卫：已保存到硬盘' : '临时目录守卫：暂无可搬内容',
+        message: result.action === 'spill'
+          ? `内存盘已用 ${usage.pct}%：${result.freedMb}MB 已从内存盘转存到硬盘`
+          : `内存盘已用 ${usage.pct}%，但内容都是新鲜的（可能正在构建/测试），本轮不搬以免打断它`,
       })
     }
     return result

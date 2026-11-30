@@ -11,6 +11,8 @@ import { registerRoutes } from './src/host/routes.js'
 import { syncGuardConf } from './src/host/guard-conf.js'
 import { createSurgeDetector } from './src/host/surge.js'
 import { createAgentNotifier } from './src/host/agent-inject.js'
+import { DEFAULT_REAP_MIN_COUNT } from './src/host/reclaim.js'
+import { pruneSpill, spillStale } from './src/host/spill.js'
 import { readVolumeUsage } from './src/host/usage.js'
 import { createUsageSnapshot } from './src/host/usage-snapshot.js'
 
@@ -272,6 +274,19 @@ export function apply(ctx, config = {}, deps = {}) {
       }
       await engine.evaluate()
       reap(cfg, dirs.reportDir, originalTmp)
+      // 收割内存盘本体：残留是别人写的（一次测试跑完留上百个目录），
+      // 水位可能长期 20% 永远等不到排水，所以按年龄攒够一批就清。
+      const reaped = await spillStale({
+        mount: cfg.mount,
+        spillRoot: dirs.spillRoot,
+        ageMinutes: cfg.reapAgeMinutes,
+        minCount: DEFAULT_REAP_MIN_COUNT,
+        reason: 'reap',
+      })
+      if (reaped.moved > 0) note(dirs.reportDir, 'volume-reaped', { moved: reaped.moved, staleCount: reaped.staleCount, dest: reaped.dest })
+      // 溢出目录只增不减会把系统盘慢慢吃掉：按保质期 + 总量上限清。
+      const pruned = await pruneSpill({ spillRoot: dirs.spillRoot })
+      if (pruned.removed > 0) note(dirs.reportDir, 'spill-pruned', { ...pruned })
 
       // 激增检测独立于清理阈值：还没到 90% 也可能是一次大写入。
       // 三个开关都是 volatile，每轮现读后重整检测器。

@@ -7,17 +7,27 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createEngine, listModelCatalog, resolveSelection } from '../src/host/engine.js'
 
-/** 建一个"内存盘"：真实目录，里面放几个条目。 */
-async function makeVolume(entries = { a: 'aaaa', b: 'bbbbbbbb' }) {
+/** 建一个"内存盘"：真实目录，里面放几个条目。
+ *
+ * `ageMinutes` 把这些条目的 mtime 推到 N 分钟前：落盘只看**陈旧**条目
+ * （见 reclaim.js），所以「越线就要搬」这类测试必须先造出陈旧内容，
+ * 否则它们测的其实是「正在写入的东西不许搬」的反面。
+ */
+async function makeVolume(entries = { a: 'aaaa', b: 'bbbbbbbb' }, { ageMinutes = 0 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'tmpguard-engine-'))
+  const when = new Date(Date.now() - ageMinutes * 60_000)
   for (const [name, content] of Object.entries(entries)) {
     await mkdir(join(dir, name), { recursive: true })
     await writeFile(join(dir, name, 'file.bin'), content)
+    if (ageMinutes > 0) {
+      await utimes(join(dir, name, 'file.bin'), when, when)
+      await utimes(join(dir, name), when, when)
+    }
   }
   return dir
 }
@@ -98,8 +108,8 @@ function makeEngine({ volume, pct = 95, services = {}, config = {}, dirs }) {
   return { engine, cfg, events }
 }
 
-test('越过阈值 + 关闭 AI → 整盘落盘，不动模型', async () => {
-  const volume = await makeVolume()
+test('越过阈值 + 关闭 AI → 只搬陈旧条目，不动模型', async () => {
+  const volume = await makeVolume({ a: 'aaaa', b: 'bbbbbbbb' }, { ageMinutes: 60 })
   const spillRoot = await mkdtemp(join(tmpdir(), 'tmpguard-spill-'))
   const llm = fakeLlm('不该被调用')
   try {
@@ -123,7 +133,7 @@ test('越过阈值 + 关闭 AI → 整盘落盘，不动模型', async () => {
 })
 
 test('越过阈值 + 打开 AI → 按模型返回的清单删除，而不是整盘搬走', async () => {
-  const volume = await makeVolume({ keep: 'k', drop: 'dddddddddddd' })
+  const volume = await makeVolume({ keep: 'k', drop: 'dddddddddddd' }, { ageMinutes: 60 })
   const spillRoot = await mkdtemp(join(tmpdir(), 'tmpguard-spill-'))
   const reply = '```json\n{"deletions": ["drop"], "rationale": "临时构建产物"}\n```'
   try {
@@ -148,8 +158,8 @@ test('越过阈值 + 打开 AI → 按模型返回的清单删除，而不是整
   }
 })
 
-test('AI 回答无法解析 → 退回落盘，且记一条失败报告', async () => {
-  const volume = await makeVolume()
+test('AI 回答无法解析 → 退回落盘（只搬陈旧条目），且记一条失败报告', async () => {
+  const volume = await makeVolume({ a: 'aaaa', b: 'bbbbbbbb' }, { ageMinutes: 60 })
   const spillRoot = await mkdtemp(join(tmpdir(), 'tmpguard-spill-'))
   try {
     const { engine, events } = makeEngine({
@@ -169,8 +179,8 @@ test('AI 回答无法解析 → 退回落盘，且记一条失败报告', async 
   }
 })
 
-test('AI 打开但没有任何可用模型 → 落盘，且 reason 说明原因', async () => {
-  const volume = await makeVolume()
+test('AI 打开但没有任何可用模型 → 落盘（只搬陈旧条目），且 reason 说明原因', async () => {
+  const volume = await makeVolume({ a: 'aaaa', b: 'bbbbbbbb' }, { ageMinutes: 60 })
   const spillRoot = await mkdtemp(join(tmpdir(), 'tmpguard-spill-'))
   try {
     const { engine } = makeEngine({
@@ -182,6 +192,23 @@ test('AI 打开但没有任何可用模型 → 落盘，且 reason 说明原因'
     const result = await engine.evaluate()
     assert.equal(result.action, 'spill')
     assert.equal(result.reason, 'ai-no-model')
+  } finally {
+    await rm(volume, { recursive: true, force: true })
+    await rm(spillRoot, { recursive: true, force: true })
+  }
+})
+
+test('越线但内容全是新鲜写入 → 不搬，理由码是 no-stale（不打扰正在跑的构建）', async () => {
+  const volume = await makeVolume({ a: 'aaaa' })
+  const spillRoot = await mkdtemp(join(tmpdir(), 'tmpguard-spill-'))
+  try {
+    const { engine, events } = makeEngine({ volume, dirs: { spillRoot, reportDir: spillRoot } })
+    const result = await engine.evaluate()
+    assert.equal(result.action, 'none')
+    assert.equal(result.reason, 'no-stale')
+    assert.equal(result.freedMb, 0)
+    assert.equal(result.dest, '')
+    assert.ok(events.some((e) => e.event === 'cleanup-spill'), '仍要留一条报告，说明看过但没搬')
   } finally {
     await rm(volume, { recursive: true, force: true })
     await rm(spillRoot, { recursive: true, force: true })
@@ -203,7 +230,8 @@ test('未越过阈值 → 什么都不做，manual 也不动手', async () => {
 })
 
 test('卷不在 → none/mount-missing，不抛', async () => {
-  const { engine } = makeEngine({ volume: '/definitely/not/mounted', pct: 97 })
+  const aged = await makeVolume({ a: 'aaaa' }, { ageMinutes: 60 })
+  const { engine } = makeEngine({ volume: aged, pct: 97 })
   // 探针仍报 95%，但 ensureVolume 之外由 evaluate 自己的 mounted 判定把关：
   // 这里让探针直接报未挂载，覆盖"卷掉了"的真实路径。
   const bare = createEngine({
@@ -227,7 +255,8 @@ test('卷不在 → none/mount-missing，不抛', async () => {
   assert.equal(result.action, 'none')
   assert.equal(result.reason, 'mount-missing')
   const stillHigh = await engine.evaluate()
-  assert.equal(stillHigh.action, 'spill', '探针报 95% 且卷"在"时应继续走落盘')
+  assert.equal(stillHigh.action, 'spill', '探针报 95% 且卷"在"、内容陈旧时应继续走落盘')
+  await rm(aged, { recursive: true, force: true })
 })
 
 test('resolveSelection：配置里固定了就用配置，空则跟随当前选择', () => {
