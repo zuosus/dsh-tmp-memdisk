@@ -21,7 +21,7 @@ function loadUtil() {
 return {
   readSnapshot, writeField, needsLocalEcho,
   emptyLocal, snapshotRevision, applyLocalWrite, dropLocalField, pruneLocal, mergeLocal,
-  describeSpillClean, describeSpillError, truncateText,
+  describeSpillClean, describeSpillError, truncateText, readConfigValue,
 }`)
   return factory()
 }
@@ -29,7 +29,7 @@ return {
 const {
   readSnapshot, writeField, needsLocalEcho,
   emptyLocal, snapshotRevision, applyLocalWrite, dropLocalField, pruneLocal, mergeLocal,
-  describeSpillClean, describeSpillError, truncateText,
+  describeSpillClean, describeSpillError, truncateText, readConfigValue,
 } = loadUtil()
 
 /** 一份 ready 快照，字段与 ConfigFormSnapshot 一致。 */
@@ -174,6 +174,23 @@ test('纯函数不改传入对象；无覆盖时原样返回快照', () => {
   assert.equal(mergeLocal(host, emptyLocal()), host)
   const nothing = emptyLocal()
   assert.equal(dropLocalField(nothing, 'aiCleanup'), nothing)
+})
+
+test('readConfigValue：激增开关必须随行读出，否则页面永远显示关', () => {
+  const off = readConfigValue(snapshotOf({ ...HOST_VALUE, injectOnSurge: false }, 7))
+  assert.equal(off.injectOnSurge, false, 'false 要读出 false，让控件成为受控的')
+  const on = readConfigValue(snapshotOf({ ...HOST_VALUE, injectOnSurge: true }, 7))
+  assert.equal(on.injectOnSurge, true, 'Host 已存 true，重开页面就必须显示开')
+  const wrapped = readConfigValue(snapshotOf({ ...HOST_VALUE, injectOnSurge: { get: () => true } }, 7))
+  assert.equal(wrapped.injectOnSurge, true, 'volatile 字段在快照里是 { get() } 引用')
+  const missing = readConfigValue(snapshotOf(HOST_VALUE, 7))
+  assert.equal(missing.injectOnSurge, false, '快照缺失该字段时按默认关闭')
+})
+
+test('readConfigValue：本地回显叠上去后，激增开关立刻显示为开', () => {
+  const host = snapshotOf({ ...HOST_VALUE, injectOnSurge: false }, 7)
+  const local = applyLocalWrite(emptyLocal(), 'injectOnSurge', true, 7)
+  assert.equal(readConfigValue(mergeLocal(host, local)).injectOnSurge, true)
 })
 
 test('describeSpillClean：删除数与腾出空间，附加模型理由', () => {

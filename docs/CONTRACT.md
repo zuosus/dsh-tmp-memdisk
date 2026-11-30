@@ -26,6 +26,9 @@
 | `aiCleanupThresholdPct` | number 50–99 | `90` | **是** |
 | `aiCleanupModel` | string `provider/model` | `''`（跟随当前选择） | **是** |
 | `notifyOnCleanup` | boolean | `true` | **是** |
+| `injectOnSurge` | boolean | `false`（默认关闭） | **是** |
+| `surgeDeltaMb` | number 1–16384 | `256` | **是** |
+| `surgeCooldownMinutes` | number 1–1440 | `10` | **是** |
 
 `parseModelChoice('a/b/c')` → `{ provider: 'a', model: 'b/c' }`（只在第一个 `/` 切）。
 `resolveConfig(raw)` 每次调用都重新读 volatile，所以每轮评估现调即可。

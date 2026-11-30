@@ -92,3 +92,16 @@ FileSystemLabel 才能认出格式化时打了 `DSHTmp` 卷标的盘。探测同
 - **规矩**：客户端校验只约束提交那一侧——按钮 disabled、一行说明原因、输入框
   `aria-invalid` + 描边；正在编辑的控件永远保持可编辑，只有请求真正进行中才禁用。
   空草稿不报红（那是用户正在删字），也不要悄悄把非法值夹到边界。
+
+## 2026-12-01 · 新增 volatile 字段要同步扩 readConfigValue 投影，否则「显示弹回」会被当成「保存失败」
+
+- **现象**：用户报「Warn about sudden growth 的改动无法保存」。profile patch 里
+  `injectOnSurge: true` 明明写进去了，运行时激增注入也生效，但配置页重开后开关永远显示关。
+- **根因**：`src/client/util.js` 的 `readConfigValue` 是手写的字段白名单投影；加 surge
+  开关时只改了 `components.js` 的读取（`config.injectOnSurge`），没扩投影，返回
+  `undefined` → 受控 checkbox 永远画成关。写是真的写成功了，坏的只是回读。
+- **漏检原因**：`test/client.test.js` 用源码 grep 断言 `field: 'injectOnSurge'` 存在，
+  从没运行回读路径；`client-form.test.js` 甚至没导出 `readConfigValue`。
+- **规矩**：配置页每加一个可编辑字段，必须三处同改——`config.js` schema、
+  `readConfigValue` 投影、`client-form.test.js` 的运行断言（普通值、`{ get() }`
+  volatile 引用、缺失默认各测一次）。别用「源码里有这个字符串」代替行为测试。

@@ -212,11 +212,13 @@ function readConfigValue(snapshot) {
   const aiCleanup = unwrap(source.aiCleanup)
   const model = unwrap(source.aiCleanupModel)
   const notify = unwrap(source.notifyOnCleanup)
+  const surge = unwrap(source.injectOnSurge)
   return {
     aiCleanup: aiCleanup === true,
     aiCleanupThresholdPct: clampThreshold(unwrap(source.aiCleanupThresholdPct)),
     aiCleanupModel: typeof model === 'string' ? model : '',
     notifyOnCleanup: notify !== false,
+    injectOnSurge: surge === true,
   }
 }
 /** 只有 Host 明确就绪且可写时才允许操作控件。 */
